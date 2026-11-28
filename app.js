@@ -152,6 +152,7 @@
       ]));
     }
     if (dues.length) out.push(h("div", { class: "alert", role: "note" }, [h("strong", { text: dues.length > 1 ? dues.length + " relances à faire aujourd'hui." : "1 relance à faire aujourd'hui." }), " Elles sont en tête de la liste « À faire » ci-dessous."]));
+    if (GM.propositions.length) out.push(h("div", { class: "alert", role: "note" }, [h("strong", { text: GM.propositions.length > 1 ? GM.propositions.length + " réponses reçues par e-mail à valider. " : "1 réponse reçue par e-mail à valider. " }), h("a", { href: "#emails", text: "Voir les réponses" })]));
     var dSauv = lireLS(CLE_SAUV);
     if (!dSauv || ecart(dSauv, iso(aujourdHui())) > 7) out.push(h("div", { class: "alert", role: "note" }, [h("strong", { text: dSauv ? "Dernière sauvegarde il y a plus d'une semaine. " : "Aucune sauvegarde pour l'instant. " }), h("a", { href: "#reglages", text: "Faire une sauvegarde" })]));
 
@@ -197,6 +198,7 @@
       todo.push(h("div", { class: "carte todo", style: "--tc:" + b[1] + ";margin:0 0 12px" }, cont));
     });
     out.push(h("section", { "aria-label": "À faire" }, todo));
+    if (liste.length) out.push(carte("Réponses par e-mail", [h("p", { style: "margin:0 0 12px", text: GM.clientId ? "Retrouvez dans votre boîte Gmail les réponses des entreprises, puis validez-les en un geste." : "Reliez votre boîte Gmail pour retrouver les réponses des entreprises." }), h("a", { class: "bouton primary", href: "#emails", text: GM.clientId ? "Vérifier mes e-mails" : "Configurer Gmail" })]));
     out.push(carte("Simulations d'entretien", [h("p", { style: "margin:0 0 12px", text: "Entraînez-vous aux questions des recruteurs, pour chaque poste où vous avez postulé." }), h("a", { class: "bouton primary", href: "#entrainement", text: "S'entraîner aux entretiens" })]));
 
     function barres(cles, champ, cls) {
@@ -445,6 +447,15 @@
       return h("div", { class: "field" }, [h("label", { for: "p-" + k, text: label }), el]);
     };
     out.push(carte("Signature des relances", [h("div", { class: "champs deux" }, [champP("nom", "Nom complet"), champP("tel", "Téléphone", "tel"), champP("mail", "E-mail", "email")])]));
+    var gmChamp = h("input", { id: "g-client", type: "text", value: GM.clientId, autocomplete: "off", spellcheck: "false", "aria-describedby": "g-aide" });
+    gmChamp.addEventListener("change", function () { GM.clientId = gmChamp.value.trim(); gmSauver(); rendre(); annoncer(GM.clientId ? "Identifiant Google enregistré." : "Identifiant Google effacé."); });
+    out.push(carte("Réponses par e-mail (Gmail)", [
+      h("div", { class: "field" }, [h("label", { for: "g-client", text: "Identifiant client Google" }), gmChamp]),
+      h("p", { id: "g-aide", class: "muted petit", style: "margin:8px 0 12px", text: "Il se termine par « .apps.googleusercontent.com ». Il est fourni une seule fois, lors de la configuration. L'accès à Gmail est en lecture seule." }),
+      h("div", { class: "boutons" }, [
+        GM.clientId ? h("a", { class: "bouton primary full", href: "#emails", text: "Vérifier mes e-mails" }) : null,
+        gmJeton ? h("button", { type: "button", class: "full", text: "Se déconnecter de Gmail", onclick: function () { try { google.accounts.oauth2.revoke(gmJeton, function () {}); } catch (x) {} gmJeton = null; rendre(); annoncer("Déconnectée de Gmail."); } }) : null])
+    ]));
     var dSauv = lireLS(CLE_SAUV);
     var imp = h("input", { id: "f-import", type: "file", accept: ".json,application/json" });
     imp.addEventListener("change", importer);
@@ -456,9 +467,177 @@
       ]),
       h("div", { class: "field", style: "margin-top:12px" }, [h("label", { for: "f-import", text: "Restaurer une sauvegarde (fichier .json)" }), imp])
     ]));
-    out.push(carte("À propos", [h("p", { class: "muted petit", style: "margin:0", text: "Suivi des candidatures de Valérie, version 1. Fonctionne sans connexion. Aucune donnée n'est envoyée sur internet." })]));
+    out.push(carte("À propos", [h("p", { class: "muted petit", style: "margin:0", text: "Suivi des candidatures de Valérie, version 2. Fonctionne sans connexion. Vos candidatures restent sur ce téléphone. Seule la vérification des e-mails se connecte à Google, directement depuis ce téléphone, en lecture seule." })]));
     return { titre: "Réglages", onglet: "reglages", contenu: out };
   }
+  /* ================= Réponses par e-mail (Gmail, lecture seule) ================= */
+  var CLE_GMAIL = "suivi-candidatures-valerie-gmail";
+  var GM = { clientId: "", vus: [], propositions: [], derniere: "" };
+  try { var g0 = JSON.parse(lireLS(CLE_GMAIL) || "null"); if (g0) Object.keys(GM).forEach(function (k) { if (g0[k] != null) GM[k] = g0[k]; }); } catch (e) {}
+  var GM_CLIENT_DEFAUT = "888455351599-ai3krinaan40qddruakj0amhgf0jtet4.apps.googleusercontent.com";
+  if (!GM.clientId) GM.clientId = GM_CLIENT_DEFAUT;
+  function gmSauver() { ecrireLS(CLE_GMAIL, JSON.stringify(GM)); }
+  var gmJeton = null, gmExpire = 0, gmEnCours = false, gmMessage = "";
+  var GM_API = "https://gmail.googleapis.com/gmail/v1/users/me/";
+
+  function sansAccents(t) { return (t || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, ""); }
+  function nomCourt(entreprise) { return (entreprise || "").replace(/\(.*?\)/g, " ").replace(/\b(sa|sas|sarl|groupe|group|france|cabinet|the)\b/gi, " ").replace(/\s+/g, " ").trim(); }
+  var GENERIQUES = /^(d'|l'|(de|du|des|la|le|les|un|une|mutuelle|cabinet|societe|banque|groupe|entreprise|client|a definir)(\s|$))/;
+  function motCle(c) {
+    var n = nomCourt(c.entreprise); if (!n || GENERIQUES.test(sansAccents(n))) return "";
+    var m1 = n.split(" ")[0]; return m1.length >= 4 && !GENERIQUES.test(sansAccents(m1)) ? m1 : n;
+  }
+  function domaineDe(c) { var m = emailDe(c.contact); if (!m) return ""; var d = m.split("@")[1].toLowerCase(); return /gmail|yahoo|hotmail|outlook|live|orange|free|laposte|icloud/.test(d) ? "" : d; }
+  function suivies() { return liste.filter(function (c) { return c.entreprise && ["À chercher", "Abandonnée"].indexOf(c.statut) < 0; }); }
+
+  function classer(texte) {
+    var t = sansAccents(texte);
+    if (/regret|pas (ete )?retenu|ne pas donner suite|ne pouvons pas donner suite|pas pu etre retenue|ne correspond pas|autre candidat|candidature n.a pas|pas ete selectionne|unfortunately|not been selected/.test(t)) return { type: "Refus", statut: "Refusée" };
+    if (/promesse d.embauche|proposition d.embauche|proposition de contrat|offre d.emploi qui vous|heureux de vous proposer le poste|job offer/.test(t)) return { type: "Offre", statut: "Offre reçue" };
+    if (/entretien|rencontrer|echange telephonique|echanger avec vous|vos disponibilites|rendez-vous|convocation|visio|teams|interview/.test(t)) return { type: "Entretien", statut: "Entretien" };
+    if (/bien recu|accuse de reception|avons recu votre candidature|merci pour votre candidature|merci de votre candidature|candidature a bien ete/.test(t)) return { type: "Accusé de réception", statut: "" };
+    return { type: "Réponse à lire", statut: "" };
+  }
+  function candidaturesPour(m) {
+    var texte = sansAccents(m.de + " " + m.sujet + " " + m.extrait), dom = (emailDe(m.de) || "").split("@")[1] || "";
+    return suivies().filter(function (c) {
+      var d = domaineDe(c); if (d && dom && (dom === d || dom.slice(-d.length - 1) === "." + d)) return true;
+      var k = sansAccents(motCle(c)); if (k.length < 3) return false;
+      return new RegExp("(^|[^a-z0-9])" + k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "([^a-z0-9]|$)").test(texte);
+    }).map(function (c) { return c.id; });
+  }
+  function requeteGmail() {
+    var cs = suivies(), termes = [];
+    cs.forEach(function (c) {
+      var t = motCle(c); if (t.length >= 3 && termes.indexOf('"' + t + '"') < 0) termes.push('"' + t + '"');
+      var d = domaineDe(c); if (d && termes.indexOf("from:" + d) < 0) termes.push("from:" + d);
+    });
+    var plusAncienne = cs.map(function (c) { return c.envoyee || c.preparee; }).filter(Boolean).sort()[0];
+    var jours = plusAncienne ? Math.min(180, Math.max(7, ecart(plusAncienne, iso(aujourdHui())) + 2)) : 60;
+    if (GM.derniere) jours = Math.min(jours, Math.max(3, ecart(GM.derniere.slice(0, 10), iso(aujourdHui())) + 2));
+    if (!termes.length) return "";
+    return "newer_than:" + jours + "d -in:sent -in:chats -in:drafts {" + termes.join(" ") + "}";
+  }
+
+  function gmChargerGoogle() {
+    return new Promise(function (ok, ko) {
+      if (window.google && google.accounts && google.accounts.oauth2) return ok();
+      var ex = document.getElementById("gis-script");
+      if (ex) { ex.addEventListener("load", function () { ok(); }); ex.addEventListener("error", function () { ko(new Error("reseau")); }); return; }
+      var s = document.createElement("script"); s.id = "gis-script"; s.src = "https://accounts.google.com/gsi/client"; s.async = true;
+      s.onload = function () { ok(); }; s.onerror = function () { s.remove(); ko(new Error("reseau")); };
+      document.head.appendChild(s);
+    });
+  }
+  function gmJetonValide() { return gmJeton && Date.now() < gmExpire - 60000; }
+  function gmConnecter() {
+    return new Promise(function (ok, ko) {
+      if (gmJetonValide()) return ok(gmJeton);
+      if (!(window.google && google.accounts && google.accounts.oauth2)) return ko(new Error("Le service de connexion Google n'est pas encore chargé. Vérifiez la connexion internet, puis touchez de nouveau le bouton."));
+      var client = google.accounts.oauth2.initTokenClient({
+        client_id: GM.clientId, scope: "https://www.googleapis.com/auth/gmail.readonly", hint: PROFIL.mail || undefined,
+        callback: function (r) { if (r.error) return ko(new Error("Google a refusé la connexion (" + r.error + ").")); gmJeton = r.access_token; gmExpire = Date.now() + (+r.expires_in || 3600) * 1000; ok(gmJeton); },
+        error_callback: function (e) { ko(new Error(e && e.type === "popup_closed" ? "La fenêtre de connexion Google a été fermée." : e && e.type === "popup_failed_to_open" ? "La fenêtre de connexion Google n'a pas pu s'ouvrir. Autorisez les fenêtres pour cette application." : "Connexion à Google impossible.")); }
+      });
+      client.requestAccessToken({ prompt: "" });
+    });
+  }
+  function gmApi(chemin) {
+    return fetch(GM_API + chemin, { headers: { Authorization: "Bearer " + gmJeton } }).then(function (r) {
+      if (r.status === 401) { gmJeton = null; throw new Error("La connexion à Gmail a expiré. Touchez de nouveau « Vérifier mes e-mails »."); }
+      if (r.status === 403) throw new Error("Gmail refuse l'accès. Vérifiez que l'API Gmail est activée et que cette adresse est bien ajoutée comme utilisatrice test.");
+      if (!r.ok) throw new Error("Gmail ne répond pas (erreur " + r.status + "). Réessayez plus tard.");
+      return r.json();
+    });
+  }
+  function entete(msg, nom) { var hs = (msg.payload && msg.payload.headers) || []; for (var i = 0; i < hs.length; i++) if (hs[i].name.toLowerCase() === nom.toLowerCase()) return hs[i].value; return ""; }
+  function decoder(t) { var d = document.createElement("textarea"); d.innerHTML = t || ""; return d.value; }
+
+  function verifierEmails() {
+    if (gmEnCours) return;
+    if (!GM.clientId) { annoncer("Ajoutez d'abord l'identifiant client Google dans Réglages."); return; }
+    if (!suivies().length) { annoncer("Aucune candidature à surveiller pour l'instant."); return; }
+    gmEnCours = true; gmMessage = "Connexion à Gmail…"; rendre(); annoncer("Connexion à Gmail en cours.");
+    gmConnecter().then(function () {
+      gmMessage = "Recherche des réponses…"; rendre();
+      if (!requeteGmail()) return { messages: [] };
+      return gmApi("messages?maxResults=50&q=" + encodeURIComponent(requeteGmail()));
+    }).then(function (res) {
+      var ids = (res.messages || []).map(function (m) { return m.id; }).filter(function (id) { return GM.vus.indexOf(id) < 0; });
+      return Promise.all(ids.map(function (id) { return gmApi("messages/" + id + "?format=metadata&metadataHeaders=From&metadataHeaders=Subject&metadataHeaders=Date"); }));
+    }).then(function (msgs) {
+      var nouvelles = 0;
+      msgs.forEach(function (msg) {
+        GM.vus.push(msg.id);
+        var m = { id: msg.id, fil: msg.threadId, de: entete(msg, "From"), sujet: entete(msg, "Subject") || "(sans objet)", extrait: decoder(msg.snippet), date: iso(new Date(+msg.internalDate || Date.now())) };
+        if (PROFIL.mail && sansAccents(m.de).indexOf(sansAccents(PROFIL.mail)) >= 0) return;
+        m.cands = candidaturesPour(m); if (!m.cands.length) return;
+        var cl = classer(m.sujet + " " + m.extrait); m.type = cl.type; m.statut = cl.statut;
+        GM.propositions.push(m); nouvelles++;
+      });
+      if (GM.vus.length > 800) GM.vus = GM.vus.slice(-800);
+      GM.derniere = new Date().toISOString(); gmSauver();
+      gmEnCours = false; gmMessage = ""; rendre();
+      annoncer(nouvelles ? (nouvelles > 1 ? nouvelles + " nouvelles réponses trouvées. Elles sont listées ci-dessous, à valider." : "1 nouvelle réponse trouvée. Elle est listée ci-dessous, à valider.") : "Aucune nouvelle réponse des entreprises.");
+    }).catch(function (err) {
+      gmEnCours = false; gmMessage = err.message === "reseau" ? "Impossible de joindre Google. Vérifiez la connexion internet." : err.message; rendre(); annoncer(gmMessage);
+    });
+  }
+  function libelleDate(isoStr) { return isoStr ? new Date(isoStr).toLocaleString("fr-FR", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }) : ""; }
+
+  function ecranEmails() {
+    var out = [];
+    if (!GM.clientId) {
+      out.push(carte("Connexion à Gmail", [
+        h("p", { style: "margin:0 0 12px", text: "Pour retrouver automatiquement les réponses des entreprises dans votre boîte Gmail, ajoutez d'abord l'identifiant client Google dans Réglages." }),
+        h("a", { class: "bouton primary", href: "#reglages", text: "Aller aux réglages" })]));
+      return { titre: "Réponses par e-mail", onglet: "accueil", retour: true, contenu: out };
+    }
+    gmChargerGoogle().catch(function () {});
+    out.push(carte("Vérifier mes e-mails", [
+      h("p", { class: "petit", style: "margin:0 0 12px", text: "L'application lit votre boîte Gmail en lecture seule et cherche les réponses des entreprises de vos candidatures. Rien n'est modifié dans Gmail, et rien n'est enregistré sans votre accord." }),
+      h("button", { type: "button", id: "btn-verif-mails", class: "primary full", text: gmEnCours ? "Vérification en cours…" : "Vérifier mes e-mails", disabled: gmEnCours, onclick: verifierEmails }),
+      gmMessage ? h("p", { class: "petit", role: "status", style: "margin:12px 0 0", text: gmMessage }) : null,
+      h("p", { class: "muted petit", style: "margin:12px 0 0", text: GM.derniere ? "Dernière vérification : " + libelleDate(GM.derniere) + "." : "Aucune vérification pour l'instant." })
+    ]));
+
+    if (!GM.propositions.length) out.push(carte("Réponses à valider", [h("p", { class: "vide", style: "margin:0", text: "Aucune réponse en attente." })]));
+    else {
+      out.push(h("h2", { id: "rep-titre", class: "sous-titre", text: GM.propositions.length + (GM.propositions.length > 1 ? " réponses à valider" : " réponse à valider") }));
+      GM.propositions.forEach(function (m, i) {
+        var cs = m.cands.map(trouver).filter(Boolean);
+        var selC = h("select", { id: "rep-c-" + i }, (cs.length ? cs : suivies()).map(function (c) { return h("option", { value: c.id, text: c.entreprise + " – " + c.poste }); }));
+        var selS = h("select", { id: "rep-s-" + i }, [h("option", { value: "", text: "Garder le statut actuel" })].concat(STATUTS.map(function (s) { var o = h("option", { value: s, text: s }); if (s === m.statut) o.selected = true; return o; })));
+        var nomAff = cs.length === 1 ? cs[0].entreprise : (cs[0] ? nomCourt(cs[0].entreprise) : "Entreprise");
+        out.push(h("section", { class: "carte reponse", "aria-labelledby": "rep-h-" + i }, [
+          h("h3", { id: "rep-h-" + i, style: "margin:0 0 6px", text: nomAff + " : " + m.type }),
+          h("p", { class: "petit", style: "margin:0 0 4px" }, [h("strong", { text: "Reçu le " }), lisible(m.date), h("br"), h("strong", { text: "De : " }), m.de, h("br"), h("strong", { text: "Objet : " }), m.sujet]),
+          h("p", { class: "muted petit", style: "margin:0 0 12px", text: "« " + m.extrait + " »" }),
+          h("div", { class: "champs deux" }, [
+            h("div", { class: "field" }, [h("label", { for: "rep-c-" + i, text: "Candidature concernée" }), selC]),
+            h("div", { class: "field" }, [h("label", { for: "rep-s-" + i, text: "Nouveau statut" }), selS])]),
+          h("div", { class: "boutons", style: "margin-top:12px" }, [
+            h("button", { type: "button", class: "primary", text: "Enregistrer", "aria-label": "Enregistrer la réponse de " + nomAff, onclick: function () { validerReponse(i, selC.value, selS.value); } }),
+            h("button", { type: "button", text: "Ignorer", "aria-label": "Ignorer la réponse de " + nomAff, onclick: function () { ignorerReponse(i); } }),
+            h("a", { class: "bouton", href: "https://mail.google.com/mail/u/0/#all/" + m.fil, target: "_blank", rel: "noopener", text: "Lire dans Gmail", "aria-label": "Lire l'e-mail de " + nomAff + " dans Gmail" })])
+        ]));
+      });
+    }
+    out.push(carte(null, [h("p", { class: "muted petit", style: "margin:0", text: "La détection se fait d'après le nom de l'entreprise et des mots comme « entretien » ou « regret ». Elle peut se tromper, surtout avec les cabinets et les agences d'intérim : vérifiez toujours la candidature et le statut avant d'enregistrer." })]));
+    return { titre: "Réponses par e-mail", onglet: "accueil", retour: true, contenu: out };
+  }
+  function focusApres(i) {
+    setTimeout(function () { var b = document.querySelector('[id^="rep-h-"]'); var t = $("btn-verif-mails"); if (b) { b.setAttribute("tabindex", "-1"); b.focus(); } else if (t) t.focus(); }, 50);
+  }
+  function validerReponse(i, idC, statut) {
+    var m = GM.propositions[i], c = trouver(idC); if (!m || !c) return;
+    journal(c, "Réponse par e-mail (" + m.type.toLowerCase() + ") : « " + m.sujet + " »", m.date);
+    var info = statut ? changerStatut(c, statut) : "";
+    GM.propositions.splice(i, 1); gmSauver(); enregistrer(); rendre();
+    annoncer("Réponse enregistrée pour " + c.entreprise + (statut ? ". Statut : " + c.statut + ". " + info : ".")); focusApres(i);
+  }
+  function ignorerReponse(i) { GM.propositions.splice(i, 1); gmSauver(); rendre(); annoncer("Réponse ignorée."); focusApres(i); }
+
   function ecranIntrouvable() { return { titre: "Introuvable", retour: true, onglet: "candidatures", contenu: [carte(null, [h("p", { text: "Cette candidature n'existe plus." }), h("a", { class: "bouton", href: "#candidatures", text: "Retour à la liste" })])] }; }
 
   /* ================= Actions ================= */
@@ -487,7 +666,7 @@
     setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
   }
   function sauvegarder() {
-    telecharger("sauvegarde-candidatures-valerie-" + iso(aujourdHui()) + ".json", JSON.stringify({ version: 3, profil: PROFIL, reglages: REG, banque: BANQUE === BANQUE_DEFAUT ? undefined : BANQUE, candidatures: liste }, null, 2), "application/json");
+    telecharger("sauvegarde-candidatures-valerie-" + iso(aujourdHui()) + ".json", JSON.stringify({ version: 3, profil: PROFIL, reglages: REG, banque: BANQUE === BANQUE_DEFAUT ? undefined : BANQUE, gmail: { clientId: GM.clientId }, candidatures: liste }, null, 2), "application/json");
     ecrireLS(CLE_SAUV, iso(aujourdHui())); annoncer("Sauvegarde téléchargée dans le dossier Téléchargements."); rendre();
   }
   function exporterCSV() {
@@ -510,6 +689,7 @@
         liste = arr.map(function (c) { c.id = c.id || nouvelId(); return normaliser(c); });
         if (d.profil) { Object.keys(PROFIL).forEach(function (k) { if (d.profil[k]) PROFIL[k] = d.profil[k]; }); ecrireLS(CLE_PROFIL, JSON.stringify(PROFIL)); }
         if (d.banque && Array.isArray(d.banque.general)) { BANQUE = d.banque; ecrireLS(CLE_BANQUE, JSON.stringify(BANQUE)); }
+        if (d.gmail && d.gmail.clientId) { GM.clientId = d.gmail.clientId; gmSauver(); }
         if (d.reglages) { Object.keys(REG).forEach(function (k) { if (d.reglages[k] != null) REG[k] = d.reglages[k]; }); ecrireLS(CLE_REG, JSON.stringify(REG)); }
         enregistrer(); rendre(); annoncer("Sauvegarde restaurée : " + liste.length + " candidatures.");
       } catch (err) { annoncer("Ce fichier n'est pas une sauvegarde valide."); }
@@ -862,6 +1042,7 @@
     else if ((m = hsh.match(/^relance-(.+)$/))) e = ecranRelance(m[1]);
     else if ((m = hsh.match(/^simulation-(.+)$/))) e = ecranSimulation(m[1]);
     else if (hsh === "entrainement") e = ecranEntrainement();
+    else if (hsh === "emails") e = ecranEmails();
     else if (hsh === "ajouter") e = ecranFormulaire(null);
     else if (hsh === "candidatures") e = ecranListe();
     else if (hsh === "reglages") e = ecranReglages();
