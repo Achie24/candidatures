@@ -14,7 +14,7 @@
 
 
   function nouvelId() { return "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
-  function vierge() { return { id: nouvelId(), entreprise: "", poste: "", type: "Contrôle de gestion", statut: "Prête à envoyer", priorite: "Normale", preparee: "", envoyee: "", relance: "", entretien: "", lieu: "", contrat: "", salaire: "", canal: "", contact: "", documents: "", url: "", points: "", notes: "", nbRelances: 0, historique: [], questions: [], simulations: [] }; }
+  function vierge() { return { id: nouvelId(), entreprise: "", poste: "", type: "Contrôle de gestion", statut: "Prête à envoyer", priorite: "Normale", preparee: "", envoyee: "", relance: "", entretien: "", lieu: "", contrat: "", salaire: "", canal: "", contact: "", documents: "", url: "", points: "", notes: "", nbRelances: 0, historique: [], questions: [], simulations: [], offre: "", cvAdapte: null }; }
   function normaliser(c) { var v = vierge(); Object.keys(v).forEach(function (k) { if (c[k] == null) c[k] = v[k]; }); if (!Array.isArray(c.historique)) c.historique = []; if (!Array.isArray(c.questions)) c.questions = []; if (!Array.isArray(c.simulations)) c.simulations = []; return c; }
   function depart() { return []; }
   var stockageOk = true;
@@ -198,6 +198,7 @@
       todo.push(h("div", { class: "carte todo", style: "--tc:" + b[1] + ";margin:0 0 12px" }, cont));
     });
     out.push(h("section", { "aria-label": "À faire" }, todo));
+    out.push(carte("Mon CV vitrine", [h("p", { style: "margin:0 0 12px", text: cvVide() ? "Créez ou importez votre CV vitrine : l'application l'adaptera ensuite à chaque offre, avec une lettre de motivation." : "Votre CV vitrine contient " + CV.experiences.length + " expérience(s). Ouvrez une candidature, puis « Adapter mon CV et ma lettre »." }), h("a", { class: "bouton primary", href: "#cv", text: cvVide() ? "Créer mon CV vitrine" : "Voir ou modifier mon CV vitrine" })]));
     if (liste.length) out.push(carte("Réponses par e-mail", [h("p", { style: "margin:0 0 12px", text: GM.clientId ? "Retrouvez dans votre boîte Gmail les réponses des entreprises, puis validez-les en un geste." : "Reliez votre boîte Gmail pour retrouver les réponses des entreprises." }), h("a", { class: "bouton primary", href: "#emails", text: GM.clientId ? "Vérifier mes e-mails" : "Configurer Gmail" })]));
     out.push(carte("Simulations d'entretien", [h("p", { style: "margin:0 0 12px", text: "Entraînez-vous aux questions des recruteurs, pour chaque poste où vous avez postulé." }), h("a", { class: "bouton primary", href: "#entrainement", text: "S'entraîner aux entretiens" })]));
 
@@ -299,6 +300,12 @@
       h("p", { style: "margin:0 0 12px", text: sims.length ? sims.length + " simulation(s) faite(s). Dernière le " + lisible(ds.date) + " : " + ds.aise + " à l'aise sur " + ds.n + ", " + ds.retravailler + " à retravailler" + (ds.points != null ? ", " + ds.points + " % des points attendus abordés" : "") + "." : "Aucune simulation pour l'instant. " + ((c.questions || []).length ? c.questions.length + " question(s) préparée(s) spécialement pour cette offre." : "") }),
       ds && ds.aRevoir && ds.aRevoir.length ? h("details", null, [h("summary", { text: "Questions à retravailler" }), h("ul", null, ds.aRevoir.map(function (t) { return h("li", { text: t }); }))]) : null,
       h("a", { class: "bouton primary", href: "#simulation-" + c.id, text: "S'entraîner à l'entretien" })
+    ]));
+
+    var ca = c.cvAdapte;
+    out.push(carte("CV et lettre pour cette offre", [
+      h("p", { style: "margin:0 0 12px", text: ca ? "CV adapté le " + lisible(ca.date) + " : correspondance de " + ca.score + " % avec l'offre." + (ca.lettre ? " Lettre de motivation prête." : " Lettre de motivation pas encore générée.") : "Adaptez votre CV vitrine et générez une lettre de motivation pour cette offre." }),
+      h("a", { class: "bouton primary", href: "#adapter-" + c.id, text: ca ? "Voir ou refaire mon CV et ma lettre" : "Adapter mon CV et ma lettre" })
     ]));
 
     var histo = h("ul", { class: "histo", "aria-label": "Historique, du plus récent au plus ancien" });
@@ -467,7 +474,7 @@
       ]),
       h("div", { class: "field", style: "margin-top:12px" }, [h("label", { for: "f-import", text: "Restaurer une sauvegarde (fichier .json)" }), imp])
     ]));
-    out.push(carte("À propos", [h("p", { class: "muted petit", style: "margin:0", text: "Suivi des candidatures de Valérie, version 2. Fonctionne sans connexion. Vos candidatures restent sur ce téléphone. Seule la vérification des e-mails se connecte à Google, directement depuis ce téléphone, en lecture seule." })]));
+    out.push(carte("À propos", [h("p", { class: "muted petit", style: "margin:0", text: "Suivi des candidatures de Valérie, version 3. Fonctionne sans connexion. Vos candidatures restent sur ce téléphone. Seule la vérification des e-mails se connecte à Google, directement depuis ce téléphone, en lecture seule." })]));
     return { titre: "Réglages", onglet: "reglages", contenu: out };
   }
   /* ================= Réponses par e-mail (Gmail, lecture seule) ================= */
@@ -638,6 +645,499 @@
   }
   function ignorerReponse(i) { GM.propositions.splice(i, 1); gmSauver(); rendre(); annoncer("Réponse ignorée."); focusApres(i); }
 
+  /* ================= CV vitrine et adaptation aux offres ================= */
+  var CLE_CV = "suivi-candidatures-valerie-cv";
+  function cvVierge() { return { nom: "", titre: "", ville: "", mobilite: "", tel: "", mail: "", linkedin: "", accord: "f", profil: "", experiences: [], formations: [], competences: "", qualites: "", langues: "" }; }
+  function expVierge() { return { poste: "", entreprise: "", lieu: "", debut: "", fin: "", missions: "" }; }
+  function formVierge() { return { diplome: "", ecole: "", debut: "", fin: "", detail: "" }; }
+  function cvNormaliser(d) {
+    var v = cvVierge(); d = d || {};
+    Object.keys(v).forEach(function (k) { if (d[k] != null) v[k] = d[k]; });
+    v.experiences = (Array.isArray(d.experiences) ? d.experiences : []).map(function (e) { var x = expVierge(); Object.keys(x).forEach(function (k) { if (e[k] != null) x[k] = Array.isArray(e[k]) ? e[k].join("\n") : String(e[k]); }); return x; });
+    v.formations = (Array.isArray(d.formations) ? d.formations : []).map(function (e) { var x = formVierge(); Object.keys(x).forEach(function (k) { if (e[k] != null) x[k] = String(e[k]); }); return x; });
+    ["competences", "qualites", "langues"].forEach(function (k) { if (Array.isArray(v[k])) v[k] = v[k].join("\n"); });
+    return v;
+  }
+  var CV = cvVierge();
+  try { var cv0 = JSON.parse(lireLS(CLE_CV) || "null"); if (cv0) CV = cvNormaliser(cv0); } catch (e) {}
+  function cvSauver() { if (!ecrireLS(CLE_CV, JSON.stringify(CV))) annoncer("Attention : le CV n'a pas pu être enregistré."); }
+  function cvVide() { return !CV.nom && !CV.experiences.length && !CV.profil; }
+  function F(f, m) { return CV.accord === "m" ? m : f; }
+
+  /* ---------- Mots-clés ---------- */
+  var KW = [
+    ["contrôle de gestion", 3, ["controle de gestion", "controleur de gestion", "controleuse de gestion"]],
+    ["analyse financière", 3, ["analyse financiere", "analyste financier", "analyste financiere", "analyses financieres"]],
+    ["data analyse", 2, ["data analyse", "data analyst", "data analysis", "analyse de donnees", "analyse des donnees", "traitement de donnees", "traitement et l'analyse de donnees"]],
+    ["budget", 3, ["budget", "budgets", "budgetaire", "budgetaires", "processus budgetaire", "processus budgetaires"]],
+    ["forecasts", 2, ["forecast", "forecasts", "prevision", "previsions", "reprevision", "reprevisions", "projeter", "projection", "projections", "reestimation", "reestimations"]],
+    ["reporting", 3, ["reporting", "reportings"]],
+    ["tableaux de bord", 3, ["tableau de bord", "tableaux de bord", "dashboard", "dashboards"]],
+    ["analyse des écarts", 2, ["ecart", "ecarts", "analyse des ecarts"]],
+    ["indicateurs de performance (KPI)", 2, ["kpi", "indicateurs de performance", "indicateurs"]],
+    ["pilotage de la performance", 2, ["pilotage", "piloter", "performance financiere", "pilotage de la performance"]],
+    ["clôture des comptes", 3, ["cloture", "clotures", "closing", "arrete des comptes", "arretes comptables"]],
+    ["consolidation", 2, ["consolidation", "consolide", "consolides"]],
+    ["comptabilité", 2, ["comptabilite", "comptable", "comptables", "ecritures", "ecritures comptables", "saisie comptable"]],
+    ["comptabilité fournisseurs", 3, ["comptabilite fournisseurs", "comptable fournisseurs", "comptable fournisseur", "fournisseurs", "fournisseur", "accounts payable"]],
+    ["recouvrement client", 2, ["recouvrement", "poste clients", "encours clients", "relances clients", "credit management", "comptabilite clients"]],
+    ["rapprochements bancaires", 2, ["rapprochement bancaire", "rapprochements bancaires"]],
+    ["lettrage", 2, ["lettrage", "lettrer", "pointage", "pointer"]],
+    ["facturation", 2, ["facture", "factures", "facturation"]],
+    ["TVA et fiscalité", 2, ["tva", "fiscalite", "declarations fiscales"]],
+    ["trésorerie", 2, ["tresorerie", "cash management", "cash"]],
+    ["BFR", 1, ["bfr", "besoin en fonds de roulement"]],
+    ["DSO", 1, ["dso", "delais de paiement"]],
+    ["frais généraux", 2, ["frais generaux", "depenses de fonctionnement", "charges", "couts", "depenses"]],
+    ["rentabilité et marge", 2, ["rentabilite", "marge", "marges", "profitabilite"]],
+    ["chiffre d'affaires", 2, ["chiffre d'affaires", "chiffres d'affaires", "recettes"]],
+    ["immobilisations", 1, ["immobilisation", "immobilisations", "amortissements"]],
+    ["contrôle interne", 2, ["controle interne", "mise sous controle", "audit"]],
+    ["amélioration des processus", 2, ["amelioration des processus", "amelioration continue", "process", "processus", "optimisation"]],
+    ["automatisation", 2, ["automatisation", "automatiser", "digitalisation", "fiabilisation", "fiabiliser"]],
+    ["Excel", 3, ["excel"]], ["Power BI", 2, ["power bi", "powerbi"]], ["ERP", 2, ["erp"]], ["SAP", 2, ["sap"]], ["Sage", 2, ["sage"]], ["Cegid", 2, ["cegid"]], ["Oracle", 2, ["oracle"]],
+    ["VBA", 1, ["vba", "macros"]], ["SQL", 1, ["sql"]], ["Python", 1, ["python"]], ["Power Query", 1, ["power query"]], ["outils de reporting", 1, ["outils de reporting"]],
+    ["administration des ventes (ADV)", 2, ["adv", "administration des ventes"]],
+    ["paie", 2, ["paie"]],
+    ["assurance", 1, ["assurance", "assurances", "iard", "mutuelle"]], ["Solvabilité 2", 1, ["solvabilite 2", "solvabilite ii"]],
+    ["RSE", 1, ["rse", "indicateurs sociaux", "environnementaux"]],
+    ["e-commerce et web", 1, ["e-commerce", "ecommerce", "web", "digital"]], ["marketing", 1, ["marketing"]],
+    ["anglais", 1, ["anglais", "english"]],
+    ["rigueur", 1, ["rigueur", "rigoureux", "rigoureuse"]], ["autonomie", 1, ["autonomie", "autonome"]],
+    ["esprit d'analyse", 1, ["esprit d'analyse", "capacite d'analyse", "esprit critique", "analytique"]], ["esprit de synthèse", 1, ["synthese"]],
+    ["organisation", 1, ["organisation", "organise", "organisee", "planification"]], ["aisance relationnelle", 1, ["relationnel", "relationnelle", "aisance relationnelle"]],
+    ["communication", 1, ["communication", "communiquer"]], ["force de proposition", 1, ["force de proposition", "proactif", "proactive"]],
+    ["travail en équipe", 1, ["esprit d'equipe", "travail en equipe", "collaboration"]], ["qualités rédactionnelles", 1, ["redactionnel", "redactionnelles", "redactionnels"]]
+  ];
+  var SOFT = ["rigueur", "autonomie", "esprit d'analyse", "esprit de synthèse", "organisation", "aisance relationnelle", "communication", "force de proposition", "travail en équipe", "qualités rédactionnelles"];
+  var OUTILS = ["Excel", "Power BI", "ERP", "SAP", "Sage", "Cegid", "Oracle", "VBA", "SQL", "Python", "Power Query", "outils de reporting"];
+  function nrm(t) { return (t || "").replace(/[’‘]/g, "'").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\*\*/g, ""); }
+  function reVar(v) { return new RegExp("(^|[^a-z0-9])" + v.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(?![a-z0-9])"); }
+  KW.forEach(function (k) { k.push(k[2].map(reVar)); });
+  function trouveKW(k, texteNrm) { return k[3].some(function (r) { return r.test(texteNrm); }); }
+  function kwDans(texte) { var t = nrm(texte); return KW.filter(function (k) { return trouveKW(k, t); }); }
+  var ACC = { a: "[aàâä]", e: "[eéèêë]", i: "[iîï]", o: "[oôö]", u: "[uùûü]", c: "[cç]", "'": "['’]" };
+  function reOrig(v) { return v.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/[aeiouc']/g, function (ch) { return ACC[ch]; }); }
+  function marquer(texte, kws) {
+    texte = (texte || "").replace(/\*\*/g, "");
+    var vars = []; kws.forEach(function (k) { k[2].forEach(function (v) { if (v.length >= 3) vars.push(v); }); });
+    if (!vars.length) return texte;
+    vars.sort(function (a, b) { return b.length - a.length; });
+    var re = new RegExp("(?<![\\p{L}\\d])(" + vars.map(reOrig).join("|") + ")(?![\\p{L}\\d])", "giu");
+    return texte.replace(re, "**$1**");
+  }
+  function lignes(t) { return (t || "").split(/\r?\n/).map(function (l) { return l.replace(/^[\s•●▪◦*·\-–]+/, "").trim(); }).filter(Boolean); }
+  function cvTexteComplet() {
+    var p = [CV.titre, CV.profil, CV.competences, CV.qualites, CV.langues];
+    CV.experiences.forEach(function (e) { p.push(e.poste, e.entreprise, e.missions); });
+    CV.formations.forEach(function (f) { p.push(f.diplome, f.detail); });
+    return p.join("\n");
+  }
+  function cvEnTexte() {
+    var o = [CV.nom, CV.titre, [CV.ville, CV.mobilite ? "Mobilité : " + CV.mobilite : "", CV.tel, CV.mail, CV.linkedin].filter(Boolean).join(" | "), "", "PROFIL", CV.profil, "", "EXPÉRIENCES PROFESSIONNELLES"];
+    CV.experiences.forEach(function (e) { o.push(e.poste + " – " + e.entreprise + (e.lieu ? ", " + e.lieu : "") + " (" + [e.debut, e.fin].filter(Boolean).join(" – ") + ")"); lignes(e.missions).forEach(function (m) { o.push("- " + m); }); });
+    o.push("", "FORMATION"); CV.formations.forEach(function (f) { o.push(f.diplome + " – " + f.ecole + " (" + [f.debut, f.fin].filter(Boolean).join(" – ") + ")" + (f.detail ? " : " + f.detail : "")); });
+    o.push("", "COMPÉTENCES"); lignes(CV.competences).forEach(function (l) { o.push("- " + l); });
+    if (CV.qualites) o.push("Qualités : " + lignes(CV.qualites).join(", "));
+    if (CV.langues) o.push("", "LANGUES", lignes(CV.langues).join(" | "));
+    return o.join("\n");
+  }
+  function titrePoste(c) { var p = (c.poste || "").replace(/\(?\s*[hf]\s*\/\s*[hfx]\s*\)?/gi, "").replace(/\s+/g, " ").replace(/[\s–-]+$/, "").trim(); return p || CV.titre; }
+  function majuscule(t) { return t ? t.charAt(0).toUpperCase() + t.slice(1) : t; }
+
+  function adapter(c) {
+    var offreKW = kwDans(c.offre), cvN = nrm(cvTexteComplet());
+    var presents = offreKW.filter(function (k) { return trouveKW(k, cvN); }), manquants = offreKW.filter(function (k) { return !trouveKW(k, cvN); });
+    var total = offreKW.reduce(function (s, k) { return s + k[1]; }, 0), ok = presents.reduce(function (s, k) { return s + k[1]; }, 0);
+    var exps = CV.experiences.map(function (e, i) {
+      var ms = lignes(e.missions).map(function (m, j) { var n = nrm(m); return { t: m, j: j, s: presents.reduce(function (s, k) { return s + (trouveKW(k, n) ? k[1] : 0); }, 0) }; });
+      var cap = i === 0 ? 6 : i < 3 ? 3 : 2;
+      var choisies = ms.slice().sort(function (a, b) { return b.s - a.s || a.j - b.j; }).slice(0, cap);
+      return { poste: e.poste, entreprise: e.entreprise, lieu: e.lieu, debut: e.debut, fin: e.fin, puces: choisies.map(function (m) { return marquer(m.t, presents); }), notes: choisies.map(function (m) { return m.s; }), score: choisies.reduce(function (s, m) { return s + m.s; }, 0) };
+    });
+    var comp = lignes(CV.competences).map(function (l) {
+      var i = l.indexOf(":"), cat = i > 0 ? l.slice(0, i).trim() : "", items = (i > 0 ? l.slice(i + 1) : l).split(/[,;]/).map(function (x) { return x.trim(); }).filter(Boolean);
+      items.sort(function (a, b) { return (kwDans(b).some(function (k) { return presents.indexOf(k) >= 0; }) ? 1 : 0) - (kwDans(a).some(function (k) { return presents.indexOf(k) >= 0; }) ? 1 : 0); });
+      return { cat: cat, texte: marquer(items.join(", "), presents) };
+    });
+    var qual = lignes(CV.qualites).join(", ").split(/[,;]/).map(function (x) { return x.trim(); }).filter(Boolean);
+    qual.sort(function (a, b) { return (kwDans(b).some(function (k) { return presents.indexOf(k) >= 0; }) ? 1 : 0) - (kwDans(a).some(function (k) { return presents.indexOf(k) >= 0; }) ? 1 : 0); });
+    var cles = presents.filter(function (k) { return SOFT.indexOf(k[0]) < 0; }).sort(function (a, b) { return b[1] - a[1]; }).slice(0, 4).map(function (k) { return k[0]; });
+    var titre = titrePoste(c);
+    var res = {
+      date: iso(aujourdHui()), score: total ? Math.round(100 * ok / total) : 0,
+      presents: presents.map(function (k) { return k[0]; }), manquants: manquants.map(function (k) { return k[0]; }), ajoutes: [],
+      titre: titre, motsCles: majuscule(cles.join(", ")),
+      profil: (CV.profil || "").trim() + (CV.profil ? " " : "") + "Je souhaite aujourd'hui mettre ces compétences au service de votre équipe, sur le poste de " + titre.charAt(0).toLowerCase() + titre.slice(1) + ".",
+      experiences: exps, competences: comp, qualites: marquer(qual.join(", "), presents), pourquoi: "", lettre: ""
+    };
+    ajusterPage(res);
+    return res;
+  }
+  /* Estimation du nombre de lignes, pour tenir sur une page A4 */
+  function nbL(t, large) { return Math.max(1, Math.ceil((t || "").replace(/\*\*/g, "").length / (large ? 125 : 112))); }
+  function estimer(ad) {
+    var n = 5 + (ad.motsCles ? 1 : 0) + (ad.profil ? 1.6 + nbL(ad.profil, true) : 0);
+    n += 1.6; ad.experiences.forEach(function (e) { n += 1 + (e.entreprise || e.lieu ? 1 : 0); e.puces.forEach(function (p) { n += nbL(p); }); });
+    n += 1.6; CV.formations.forEach(function (f) { n += 1.1 + (f.detail ? 1 : 0); });
+    n += 1.6; ad.competences.forEach(function (c) { n += nbL((c.cat || "") + c.texte); }); if (ad.ajoutes.length) n += 1; if (ad.qualites) n += nbL("Qualités : " + ad.qualites);
+    if (CV.langues) n += 2.6;
+    return n;
+  }
+  var LIGNES_PAGE = 60;
+  function ajusterPage(ad) {
+    var garde = 0;
+    while (estimer(ad) > LIGNES_PAGE && garde++ < 40) {
+      var cible = null, pire = Infinity;
+      ad.experiences.forEach(function (e, i) {
+        var min = i === 0 ? 3 : 1; if (e.puces.length <= min) return;
+        var k = e.puces.length - 1, sc = (e.notes ? e.notes[k] : 0) + (i === 0 ? 2 : 0) - i * 0.1;
+        if (sc < pire) { pire = sc; cible = e; }
+      });
+      if (!cible) break;
+      cible.puces.pop(); if (cible.notes) cible.notes.pop();
+    }
+  }
+  function kwParNom(n) { return KW.filter(function (k) { return k[0] === n; }); }
+
+  function elide(mot) { return /^[aeiouyhâàéèêëîïôöûü]/i.test(mot); }
+  function genererLettre(c, ad) {
+    var ent = (c.entreprise || "").replace(/\(.*?\)/g, "").trim() || "votre entreprise";
+    var pres = ad.presents.map(function (n) { return kwParNom(n)[0]; }).filter(Boolean);
+    var outils = ad.presents.filter(function (n) { return OUTILS.indexOf(n) >= 0; }).concat(ad.ajoutes.filter(function (n) { return OUTILS.indexOf(n) >= 0; }));
+    var metier = ad.presents.filter(function (n) { return OUTILS.indexOf(n) < 0 && SOFT.indexOf(n) < 0; }).concat(ad.ajoutes.filter(function (n) { return OUTILS.indexOf(n) < 0 && SOFT.indexOf(n) < 0; }));
+    var soft = ad.presents.filter(function (n) { return SOFT.indexOf(n) >= 0; });
+    var liste2 = function (a) { return a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " et " + a[a.length - 1]; };
+    var nettoie = function (t) { t = t.replace(/\*\*/g, "").replace(/\.\s*$/, ""); return t.charAt(0).toLowerCase() + t.slice(1); };
+    var p = [];
+    p.push("Madame, Monsieur,");
+    p.push((ad.pourquoi ? ad.pourquoi.trim() + " " : "[Écrivez ici une ou deux phrases sur ce qui vous attire chez " + ent + ".] ") + "C'est pourquoi je vous adresse ma candidature au poste de " + ad.titre.charAt(0).toLowerCase() + ad.titre.slice(1) + ".");
+    var e0 = ad.experiences[0], e1 = ad.experiences[1];
+    if (e0) {
+      var p0 = e0.poste.replace(/\s*\(.*?\)/g, "").toLowerCase();
+      var t = "Au cours de mon expérience " + (elide(p0) ? "d'" : "de ") + p0 + " chez " + e0.entreprise.replace(/\s*\(.*?\)/g, "") + ", mes principales réalisations ont été les suivantes : " + e0.puces.slice(0, 3).map(nettoie).join(" ; ") + ".";
+      if (e1) { var k1 = kwDans(e1.puces.join(" ")).filter(function (k) { return pres.indexOf(k) >= 0 && SOFT.indexOf(k[0]) < 0; }).map(function (k) { return k[0]; }).slice(0, 3); var p1 = e1.poste.replace(/\s*\(.*?\)/g, "").toLowerCase(); t += " Auparavant, en tant " + (elide(p1) ? "qu'" : "que ") + p1 + " chez " + e1.entreprise.replace(/\s*\(.*?\)/g, "") + (k1.length ? ", j'ai développé mes compétences en " + liste2(k1) : ", j'ai consolidé mes bases") + "."; }
+      p.push(t);
+    }
+    var t2 = [];
+    if (outils.length) t2.push("Je maîtrise " + liste2(outils.slice(0, 4)) + ".");
+    if (metier.length) t2.push("Je suis à l'aise avec les sujets au cœur de votre offre : " + liste2(metier.slice(0, 5)) + ".");
+    if (CV.formations[0]) t2.push("Ma formation, " + CV.formations[0].diplome.replace(/\s*\(.*?\)/g, "") + ", m'a donné des bases solides pour ce poste.");
+    if (t2.length) p.push(t2.join(" "));
+    if (soft.length) p.push(majuscule(liste2(soft.slice(0, 4))) + " : ces qualités que vous recherchez sont celles que je mets en œuvre au quotidien.");
+    p.push("Je serais " + F("heureuse", "heureux") + " de vous présenter mon parcours lors d'un entretien. Je vous remercie de l'attention portée à ma candidature et vous prie d'agréer, Madame, Monsieur, mes salutations distinguées.");
+    p.push(CV.nom);
+    return p.join("\n\n");
+  }
+  function demandeClaude(c) {
+    return "Bonjour Claude. Adapte mon CV et rédige ma lettre de motivation pour l'offre ci-dessous.\n\n" +
+      "Règles :\n- CV d'une seule page, compatible avec les logiciels de tri (ATS) : une colonne, sans tableau, sans image, titres de rubriques classiques.\n" +
+      "- Reprends naturellement les mots-clés de l'offre, avec des phrases naturelles et des verbes d'action.\n" +
+      "- N'invente rien : aucune expérience, aucun chiffre, aucune compétence qui ne figure pas dans mon CV vitrine. Si un élément important de l'offre manque, signale-le-moi au lieu de l'ajouter.\n" +
+      "- Lettre de motivation naturelle, d'une page, qui parle concrètement de l'entreprise et du poste.\n- Donne-moi le CV et la lettre en fichiers Word et PDF.\n\n" +
+      "=== OFFRE : " + (c.entreprise || "") + " – " + (c.poste || "") + " ===\n" + (c.offre || "(colle ici le texte de l'offre)") + "\n\n=== MON CV VITRINE ===\n" + cvEnTexte();
+  }
+
+  /* ---------- Import d'un CV (Word, PDF, JSON) ---------- */
+  function chargerScript(src) {
+    return new Promise(function (ok, ko) {
+      if (document.querySelector('script[data-lib="' + src + '"]')) return ok();
+      var s = document.createElement("script"); s.src = src; s.setAttribute("data-lib", src);
+      s.onload = function () { ok(); }; s.onerror = function () { s.remove(); ko(new Error("Impossible de charger " + src + ". Vérifiez la connexion internet pour la première utilisation.")); };
+      document.head.appendChild(s);
+    });
+  }
+  var RE_DATE = /((janv|fevr|févr|mars|avr|mai|juin|juil|aout|août|sept|oct|nov|dec|déc)[a-zéû]*\.?\s*)?(19|20)\d{2}\s*(–|-|—|à|au)\s*((janv|fevr|févr|mars|avr|mai|juin|juil|aout|août|sept|oct|nov|dec|déc)[a-zéû]*\.?\s*)?((19|20)\d{2}|aujourd'hui|aujourd’hui|présent|present|en cours)|((janv|fevr|févr|mars|avr|mai|juin|juil|aout|août|sept|oct|nov|dec|déc)[a-zéû]*\.?\s*)?(19|20)\d{2}/i;
+  function sectionDe(l) {
+    var n = nrm(l).replace(/[^a-z' ]/g, "").trim(); if (n.length > 40) return "";
+    if (/^(profil|resume|a propos|presentation|objectif)/.test(n)) return "profil";
+    if (/^(experiences?|parcours professionnel)/.test(n)) return "exp";
+    if (/^(formations?|etudes|diplomes|education)/.test(n)) return "form";
+    if (/^(competences|outils|logiciels|savoir faire|informatique)/.test(n)) return "comp";
+    if (/^(qualites|savoir etre|aptitudes)/.test(n)) return "qual";
+    if (/^langues?/.test(n)) return "lang";
+    if (/^(centres d'interet|loisirs|interets)/.test(n)) return "ignorer";
+    return "";
+  }
+  function analyserTexteCV(texte) {
+    var d = cvVierge(), ls = texte.split(/\r?\n/).map(function (l) { return l.replace(/\t+/g, "   ").replace(/\s+$/, ""); }).filter(function (l) { return l.trim(); });
+    var tout = texte;
+    var mail = tout.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i); if (mail) d.mail = mail[0];
+    var tel = tout.match(/(\+33\s?[1-9](?:[\s.]?\d{2}){4}|0[1-9](?:[\s.]?\d{2}){4})/); if (tel) d.tel = tel[1];
+    var li = tout.match(/linkedin\.com\/in\/[A-Za-z0-9\-_%]+/i); if (li) d.linkedin = li[0];
+    var mob = tout.match(/mobilit[ée]\s*:\s*([^|\n]+)/i); if (mob) d.mobilite = mob[1].trim();
+    var sec = "debut", cur = null, curF = null, entete = [];
+    ls.forEach(function (brut) {
+      var l = brut.trim(), s = sectionDe(l);
+      if (s) { sec = s; cur = null; curF = null; return; }
+      var puce = /^[•●▪◦*·\-–]\s*/.test(l); l = l.replace(/^[•●▪◦*·\-–]\s*/, "");
+      if (sec === "debut") { entete.push(l); return; }
+      if (sec === "profil") { d.profil += (d.profil ? " " : "") + l; return; }
+      if (sec === "exp") {
+        var m = !puce && l.length < 130 && l.match(RE_DATE);
+        if (m && !(m.index <= 2 || m.index + m[0].length >= l.length - 3)) m = null;
+        if (m) {
+          var dates = m[0], tt = l.replace(dates, "").replace(/[\s|,–—-]+$/, "").replace(/^[\s|,–—-]+/, "").trim(), dd = dates.split(/\s*(?:–|—|\s-\s|-(?=\s*[A-Za-z0-9])|\sà\s|\sau\s)\s*/);
+          cur = expVierge(); cur.debut = (dd[0] || "").trim(); cur.fin = (dd[1] || "").trim();
+          var parts = tt.split(/\s+[–—|]\s+|\s{3,}/); if (parts.length > 1 && parts[parts.length - 1].trim().length <= 12) { parts = [parts.join(" – ")]; } cur.poste = (parts[0] || "").trim(); if (parts[1]) cur.entreprise = parts.slice(1).join(", ").trim();
+          if (!cur.poste && d.experiences.length && !lignes(d.experiences[d.experiences.length - 1].missions).length) { /* rien */ }
+          d.experiences.push(cur); return;
+        }
+        if (cur && !cur.entreprise && !puce && !lignes(cur.missions).length && l.length < 90) { var p2 = l.split(/,\s*/); cur.entreprise = p2[0]; if (p2.length > 1) cur.lieu = p2.slice(1).join(", "); return; }
+        if (!cur) { cur = expVierge(); cur.poste = l; d.experiences.push(cur); return; }
+        cur.missions += (cur.missions ? "\n" : "") + l; return;
+      }
+      if (sec === "form") {
+        var mf = l.match(RE_DATE);
+        if (mf && !puce) { curF = formVierge(); var df = mf[0].split(/\s*(?:–|—|-|à|au)\s*/); curF.debut = (df[0] || "").trim(); curF.fin = (df[1] || "").trim(); var tf = l.replace(mf[0], "").replace(/[\s|,–—-]+$/, "").trim(), pf = tf.split(/\s+[–—|]\s+|\s{3,}|,\s+/); curF.diplome = pf[0] || ""; curF.ecole = pf.slice(1).join(", "); d.formations.push(curF); return; }
+        if (curF && !curF.ecole && l.length < 80) { curF.ecole = l; return; }
+        if (curF) { curF.detail += (curF.detail ? " " : "") + l; return; }
+        curF = formVierge(); curF.diplome = l; d.formations.push(curF); return;
+      }
+      if (sec === "comp") { d.competences += (d.competences ? "\n" : "") + l; return; }
+      if (sec === "qual") { d.qualites += (d.qualites ? "\n" : "") + l; return; }
+      if (sec === "lang") { d.langues += (d.langues ? "\n" : "") + l.replace(/\s*\|\s*/g, "\n"); return; }
+    });
+    var ent = entete.filter(function (l) { return !/@|\+33|\d{2}[\s.]\d{2}[\s.]\d{2}|linkedin/i.test(l); });
+    if (ent[0]) d.nom = ent[0]; if (ent[1]) d.titre = ent[1];
+    var villeL = entete.find(function (l) { return /mobilit|\(\d{2}\)|\|/.test(l); }); if (villeL) { var v = villeL.split("|")[0].replace(/mobilit[ée].*/i, "").trim(); if (v && v.length < 40 && !/@/.test(v)) d.ville = v; }
+    if (/contr[ôo]leuse|assistante|charg[ée]e|comptable|gestionnaire/i.test(d.titre || "") && /euse|ante|ée\b/i.test(d.titre || "")) d.accord = "f";
+    return d;
+  }
+  function lireFichierCV(f) {
+    var nom = (f.name || "").toLowerCase();
+    if (/\.json$/.test(nom)) return f.text().then(function (t) { var d = JSON.parse(t); return cvNormaliser(d.cv || d); });
+    if (/\.docx$/.test(nom)) return chargerScript("lib-mammoth.js").then(function () { return f.arrayBuffer(); }).then(function (b) { return mammoth.extractRawText({ arrayBuffer: b }); }).then(function (r) { return analyserTexteCV(r.value); });
+    if (/\.pdf$/.test(nom)) return chargerScript("lib-pdf.js").then(function () {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = "lib-pdf-worker.js"; return f.arrayBuffer();
+    }).then(function (b) { return pdfjsLib.getDocument({ data: b }).promise; }).then(function (pdf) {
+      var pages = []; for (var i = 1; i <= pdf.numPages; i++) pages.push(pdf.getPage(i).then(function (p) { return p.getTextContent(); }));
+      return Promise.all(pages).then(function (tcs) {
+        var txt = ""; tcs.forEach(function (tc) { var y = null; tc.items.forEach(function (it) { var yy = Math.round(it.transform[5]); if (y !== null && Math.abs(yy - y) > 2) txt += "\n"; else if (y !== null && it.str && !/\s$/.test(txt)) txt += (Math.abs(yy - y) <= 2 && it.transform[4] > 300 ? "   " : ""); txt += it.str; y = yy; }); txt += "\n"; });
+        return analyserTexteCV(txt);
+      });
+    });
+    return Promise.reject(new Error("Format non reconnu. Choisissez un fichier Word (.docx), PDF ou un CV vitrine (.json)."));
+  }
+
+  /* ---------- Export Word ---------- */
+  function slug(t) { return (t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\([^)]*\)/g, "").replace(/[^A-Za-z0-9]+/g, "_").replace(/^_|_$/g, ""); }
+  function telechargerBlob(nom, blob) { var url = URL.createObjectURL(blob); var a = document.createElement("a"); a.href = url; a.download = nom; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(url); }, 4000); }
+  function docxCV(ad, nomFichier) {
+    return chargerScript("lib-docx.js").then(function () {
+      var D = window.docx, BLEU = "1F3864";
+      var rich = function (t, size) { return (t || "").split("**").map(function (x, i) { return new D.TextRun({ text: x, size: size || 20, bold: i % 2 === 1 }); }); };
+      var section = function (t) { return new D.Paragraph({ spacing: { before: 150, after: 60 }, border: { bottom: { style: D.BorderStyle.SINGLE, size: 6, color: BLEU, space: 2 } }, children: [new D.TextRun({ text: t, bold: true, size: 22, color: BLEU })] }); };
+      var job = function (titre, droite) { return new D.Paragraph({ spacing: { before: 90, after: 0 }, tabStops: [{ type: D.TabStopType.RIGHT, position: 10546 }], children: [new D.TextRun({ text: titre, bold: true, size: 21 }), new D.TextRun({ text: "\t" + droite, size: 20, color: "444444" })] }); };
+      var sub = function (t) { return new D.Paragraph({ spacing: { after: 40 }, children: [new D.TextRun({ text: t, italics: true, size: 20, color: "444444" })] }); };
+      var puce = function (t, tete) { return new D.Paragraph({ numbering: { reference: "b", level: 0 }, spacing: { after: 20 }, children: (tete ? [new D.TextRun({ text: tete, bold: true, size: 20, color: BLEU })] : []).concat(rich(t)) }); };
+      var centre = function (enfants, apres) { return new D.Paragraph({ alignment: D.AlignmentType.CENTER, spacing: { after: apres || 0 }, children: enfants }); };
+      var ch = [];
+      ch.push(centre([new D.TextRun({ text: CV.nom, bold: true, size: 32, color: BLEU })], 20));
+      ch.push(centre([new D.TextRun({ text: ad.titre, bold: true, size: 24 })], 20));
+      if (ad.motsCles) ch.push(centre([new D.TextRun({ text: ad.motsCles, size: 20, color: BLEU })], 40));
+      var l1 = [CV.ville, CV.mobilite ? "Mobilité : " + CV.mobilite : ""].filter(Boolean).join("  |  "), l2 = [CV.tel, CV.mail].filter(Boolean).join("  |  ");
+      if (l1) ch.push(centre([new D.TextRun({ text: l1, size: 19 })]));
+      var c2 = [new D.TextRun({ text: l2 + (CV.linkedin ? "  |  " : ""), size: 19 })];
+      if (CV.linkedin) c2.push(new D.ExternalHyperlink({ link: /^https?:/.test(CV.linkedin) ? CV.linkedin : "https://www." + CV.linkedin.replace(/^www\./, ""), children: [new D.TextRun({ text: CV.linkedin.replace(/^https?:\/\/(www\.)?/, ""), size: 19, color: "0563C1", underline: {} })] }));
+      ch.push(centre(c2));
+      if (ad.profil) { ch.push(section("Profil")); ch.push(new D.Paragraph({ spacing: { after: 40 }, alignment: D.AlignmentType.JUSTIFIED, children: rich(ad.profil) })); }
+      if (ad.experiences.length) { ch.push(section("Expériences professionnelles")); ad.experiences.forEach(function (e) { ch.push(job(e.poste, [e.debut, e.fin].filter(Boolean).join(" – "))); if (e.entreprise || e.lieu) ch.push(sub([e.entreprise, e.lieu].filter(Boolean).join(", "))); e.puces.forEach(function (p) { ch.push(puce(p)); }); }); }
+      if (CV.formations.length) { ch.push(section("Formation")); CV.formations.forEach(function (f) { ch.push(job([f.diplome, f.ecole].filter(Boolean).join(" – "), [f.debut, f.fin].filter(Boolean).join(" – "))); if (f.detail) ch.push(sub(f.detail)); }); }
+      var comps = ad.competences.slice(); if (ad.ajoutes.length) comps.push({ cat: "Autres", texte: ad.ajoutes.map(function (x) { return "**" + x + "**"; }).join(", ") });
+      if (comps.length || ad.qualites) { ch.push(section("Compétences")); comps.forEach(function (c) { ch.push(puce(c.texte, c.cat ? c.cat + " : " : "")); }); if (ad.qualites) ch.push(puce(ad.qualites, "Qualités : ")); }
+      if (CV.langues) { ch.push(section("Langues")); ch.push(puce(lignes(CV.langues).join("  |  "))); }
+      var doc = new D.Document({ creator: CV.nom, title: "CV - " + ad.titre, styles: { default: { document: { run: { font: "Calibri", size: 20 } } } },
+        numbering: { config: [{ reference: "b", levels: [{ level: 0, format: D.LevelFormat.BULLET, text: "•", alignment: D.AlignmentType.LEFT, style: { paragraph: { indent: { left: 340, hanging: 220 } } } }] }] },
+        sections: [{ properties: { page: { size: { width: 11906, height: 16838 }, margin: { top: 560, bottom: 500, left: 680, right: 680 } } }, children: ch }] });
+      return D.Packer.toBlob(doc).then(function (b) { telechargerBlob(nomFichier, b); });
+    });
+  }
+  function docxLettre(texte, c, nomFichier) {
+    return chargerScript("lib-docx.js").then(function () {
+      var D = window.docx, BLEU = "1F3864";
+      var ligne = function (t, o) { o = o || {}; return new D.Paragraph({ spacing: { after: 0 }, alignment: o.align, children: [new D.TextRun({ text: t, size: 22, bold: o.bold, color: o.color })] }); };
+      var vide = function (n) { return new D.Paragraph({ spacing: { after: n || 200 }, children: [] }); };
+      var ch = [ligne(CV.nom, { bold: true, color: BLEU })];
+      [[CV.ville, CV.mobilite ? "Mobilité : " + CV.mobilite : ""].filter(Boolean).join("  |  "), CV.tel, CV.mail].filter(Boolean).forEach(function (t) { ch.push(ligne(t)); });
+      ch.push(vide(240)); ch.push(ligne((c.entreprise || "").replace(/\(.*?\)/g, "").trim(), { align: D.AlignmentType.RIGHT, bold: true }));
+      ch.push(vide(240)); ch.push(ligne((CV.ville ? CV.ville.replace(/\s*\(\d+\)/, "") + ", le " : "Le ") + new Date().toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }), { align: D.AlignmentType.RIGHT }));
+      ch.push(vide(240));
+      ch.push(new D.Paragraph({ spacing: { after: 240 }, children: [new D.TextRun({ text: "Objet : ", bold: true, size: 22 }), new D.TextRun({ text: "Candidature au poste de " + titrePoste(c).charAt(0).toLowerCase() + titrePoste(c).slice(1), size: 22 })] }));
+      var ps = texte.split(/\n\s*\n/).map(function (x) { return x.trim(); }).filter(Boolean);
+      ps.forEach(function (p, i) {
+        if (i === ps.length - 1 && p === CV.nom) { ch.push(vide(120)); ch.push(ligne(p, { align: D.AlignmentType.RIGHT, bold: true })); }
+        else ch.push(new D.Paragraph({ spacing: { after: 160, line: 276 }, alignment: D.AlignmentType.JUSTIFIED, children: [new D.TextRun({ text: p.replace(/\*\*/g, ""), size: 22 })] }));
+      });
+      var doc = new D.Document({ creator: CV.nom, title: "Lettre de motivation", styles: { default: { document: { run: { font: "Calibri", size: 22 } } } },
+        sections: [{ properties: { page: { size: { width: 11906, height: 16838 }, margin: { top: 1134, bottom: 1134, left: 1247, right: 1247 } } }, children: ch }] });
+      return D.Packer.toBlob(doc).then(function (b) { telechargerBlob(nomFichier, b); });
+    });
+  }
+
+  /* ---------- Rendu HTML d'un CV adapté ---------- */
+  function richHTML(t) { return (t || "").split("**").map(function (x, i) { return i % 2 ? h("strong", { text: x }) : document.createTextNode(x); }); }
+  function apercuCV(ad) {
+    var f = h("article", { class: "feuille", "aria-label": "Aperçu du CV adapté" });
+    f.appendChild(h("h2", { class: "f-nom", text: CV.nom || "Votre nom" }));
+    f.appendChild(h("p", { class: "f-titre", text: ad.titre }));
+    if (ad.motsCles) f.appendChild(h("p", { class: "f-cles", text: ad.motsCles }));
+    f.appendChild(h("p", { class: "f-contact", text: [CV.ville, CV.mobilite ? "Mobilité : " + CV.mobilite : "", CV.tel, CV.mail, CV.linkedin].filter(Boolean).join(" | ") }));
+    var sec = function (t) { f.appendChild(h("h3", { text: t })); };
+    if (ad.profil) { sec("Profil"); f.appendChild(h("p", null, richHTML(ad.profil))); }
+    if (ad.experiences.length) { sec("Expériences professionnelles"); ad.experiences.forEach(function (e) { f.appendChild(h("h4", null, [e.poste, h("span", { class: "f-dates", text: [e.debut, e.fin].filter(Boolean).join(" – ") })])); if (e.entreprise) f.appendChild(h("p", { class: "f-sub", text: [e.entreprise, e.lieu].filter(Boolean).join(", ") })); f.appendChild(h("ul", null, e.puces.map(function (p) { return h("li", null, richHTML(p)); }))); }); }
+    if (CV.formations.length) { sec("Formation"); f.appendChild(h("ul", { class: "f-form" }, CV.formations.map(function (x) { return h("li", null, [h("strong", { text: [x.diplome, x.ecole].filter(Boolean).join(" – ") }), " " + [x.debut, x.fin].filter(Boolean).join(" – "), x.detail ? h("span", { class: "f-sub", text: " " + x.detail }) : null]); }))); }
+    var comps = ad.competences.slice(); if (ad.ajoutes.length) comps.push({ cat: "Autres", texte: ad.ajoutes.map(function (x) { return "**" + x + "**"; }).join(", ") });
+    if (comps.length || ad.qualites) { sec("Compétences"); f.appendChild(h("ul", null, comps.map(function (c) { return h("li", null, [c.cat ? h("span", { class: "f-cat", text: c.cat + " : " }) : null].concat(richHTML(c.texte))); }).concat(ad.qualites ? [h("li", null, [h("span", { class: "f-cat", text: "Qualités : " })].concat(richHTML(ad.qualites)))] : []))); }
+    if (CV.langues) { sec("Langues"); f.appendChild(h("p", { text: lignes(CV.langues).join(" | ") })); }
+    return f;
+  }
+
+  /* ---------- Écran : Mon CV vitrine ---------- */
+  var cvFocus = null;
+  function ecranCV() {
+    var out = [];
+    var imp = h("input", { id: "cv-import", type: "file", accept: ".docx,.pdf,.json,application/pdf,application/json,application/vnd.openxmlformats-officedocument.wordprocessingml.document" });
+    imp.addEventListener("change", function () {
+      var f = imp.files && imp.files[0]; if (!f) return;
+      if (!cvVide() && !window.confirm("Remplacer votre CV vitrine actuel par celui du fichier « " + f.name + " » ?")) { imp.value = ""; return; }
+      annoncer("Lecture du fichier en cours.");
+      lireFichierCV(f).then(function (d) { CV = d; cvSauver(); cvFocus = "cv-h-ident"; rendre(); annoncer("CV importé. Vérifiez chaque rubrique : l'import automatique peut mal placer certaines lignes."); })
+        .catch(function (err) { annoncer(err.message || "Ce fichier n'a pas pu être lu."); }).then(function () { imp.value = ""; });
+    });
+    out.push(carte(cvVide() ? "Créer votre CV vitrine" : "Votre CV vitrine", [
+      h("p", { class: "petit", style: "margin:0 0 12px", text: "Le CV vitrine rassemble toute votre expérience réelle. Pour chaque offre, l'application en tire un CV adapté et une lettre de motivation. Écrivez une mission par ligne : l'application choisira les plus utiles pour chaque offre." }),
+      h("div", { class: "field" }, [h("label", { for: "cv-import", text: "Importer un CV existant (Word, PDF ou fichier CV vitrine)" }), imp]),
+      h("div", { class: "boutons", style: "margin-top:12px" }, [
+        !cvVide() ? h("button", { type: "button", class: "full", text: "Télécharger mon CV vitrine en Word", onclick: function () { var ad = adapter({ poste: CV.titre, offre: "" }); ad.profil = CV.profil; ad.motsCles = ""; ad.experiences = CV.experiences.map(function (e) { return { poste: e.poste, entreprise: e.entreprise, lieu: e.lieu, debut: e.debut, fin: e.fin, puces: lignes(e.missions) }; }); docxCV(ad, "CV_vitrine_" + slug(CV.nom) + ".docx").then(function () { annoncer("CV vitrine téléchargé."); }).catch(function (e) { annoncer(e.message); }); } }) : null,
+        !cvVide() ? h("button", { type: "button", class: "full", text: "Sauvegarder le CV vitrine (fichier .json)", onclick: function () { telecharger("cv-vitrine-" + slug(CV.nom).toLowerCase() + ".json", JSON.stringify({ cv: CV }, null, 2), "application/json"); annoncer("CV vitrine sauvegardé dans Téléchargements."); } }) : null
+      ])
+    ]));
+    var champ = function (obj, k, label, opts) {
+      opts = opts || {}; var id = opts.id || "cv-" + k;
+      var el = opts.multi ? h("textarea", { id: id, rows: opts.rows || 4 }) : h("input", { id: id, type: opts.type || "text", autocomplete: opts.auto || "off" });
+      el.value = obj[k] || "";
+      el.addEventListener("change", function () { obj[k] = el.value; cvSauver(); });
+      return h("div", { class: "field" + (opts.full ? " full" : "") }, [h("label", { for: id, text: label }), el, opts.aide ? h("p", { class: "muted petit", style: "margin:4px 0 0", text: opts.aide }) : null]);
+    };
+    var acc = h("select", { id: "cv-accord" }, [h("option", { value: "f", text: "Au féminin (heureuse, formée…)" }), h("option", { value: "m", text: "Au masculin (heureux, formé…)" })]); acc.value = CV.accord;
+    acc.addEventListener("change", function () { CV.accord = acc.value; cvSauver(); annoncer("Réglage enregistré."); });
+    out.push(h("section", { class: "carte", "aria-labelledby": "cv-h-ident" }, [h("h2", { id: "cv-h-ident", tabindex: "-1", text: "Identité" }), h("div", { class: "champs deux" }, [
+      champ(CV, "nom", "Nom complet", { auto: "name" }), champ(CV, "titre", "Titre du CV (métier visé)"), champ(CV, "ville", "Ville (département)"), champ(CV, "mobilite", "Mobilité"),
+      champ(CV, "tel", "Téléphone", { type: "tel", auto: "tel" }), champ(CV, "mail", "E-mail", { type: "email", auto: "email" }), champ(CV, "linkedin", "Profil LinkedIn"),
+      h("div", { class: "field" }, [h("label", { for: "cv-accord", text: "Accords dans les textes" }), acc])])]));
+    out.push(h("section", { class: "carte", "aria-labelledby": "cv-h-profil" }, [h("h2", { id: "cv-h-profil", text: "Profil" }), champ(CV, "profil", "Présentation en 3 ou 4 phrases, sans nommer d'entreprise visée", { multi: true, rows: 6, full: true, aide: "L'application ajoutera à la fin une phrase sur le poste visé." })]));
+
+    var bloc = function (liste0, i, type) {
+      var e = liste0[i], estExp = type === "exp", n = i + 1;
+      var titre = estExp ? (e.poste || "Nouvelle expérience") + (e.entreprise ? ", " + e.entreprise : "") : (e.diplome || "Nouvelle formation");
+      var pre = (estExp ? "exp-" : "form-") + i + "-";
+      var bouger = function (d) { var j = i + d; if (j < 0 || j >= liste0.length) return; var t = liste0[i]; liste0[i] = liste0[j]; liste0[j] = t; cvSauver(); cvFocus = (estExp ? "exp-" : "form-") + j + "-titre"; rendre(); annoncer("Déplacé en position " + (j + 1) + "."); };
+      var champs = estExp ? [champ(e, "poste", "Intitulé du poste", { id: pre + "poste" }), champ(e, "entreprise", "Entreprise", { id: pre + "entreprise" }), champ(e, "lieu", "Lieu", { id: pre + "lieu" }), champ(e, "debut", "Début (ex. : Sept. 2025)", { id: pre + "debut" }), champ(e, "fin", "Fin (ex. : Sept. 2026, ou Aujourd'hui)", { id: pre + "fin" }),
+        champ(e, "missions", "Missions et résultats, une par ligne", { id: pre + "missions", multi: true, rows: 7, full: true, aide: "Mettez toutes vos missions réelles, avec vos chiffres. L'application choisira les plus utiles pour chaque offre." })]
+        : [champ(e, "diplome", "Diplôme", { id: pre + "diplome" }), champ(e, "ecole", "École ou université", { id: pre + "ecole" }), champ(e, "debut", "Début (année)", { id: pre + "debut" }), champ(e, "fin", "Fin (année)", { id: pre + "fin" }), champ(e, "detail", "Matières principales (facultatif)", { id: pre + "detail", full: true })];
+      return h("div", { class: "bloc-cv" }, [h("h3", { id: pre + "titre", tabindex: "-1", text: (estExp ? "Expérience " : "Formation ") + n + " : " + titre })].concat([h("div", { class: "champs deux" }, champs),
+        h("div", { class: "boutons", style: "margin-top:10px" }, [
+          i > 0 ? h("button", { type: "button", class: "small", text: "Monter", "aria-label": "Monter « " + titre + " »", onclick: function () { bouger(-1); } }) : null,
+          i < liste0.length - 1 ? h("button", { type: "button", class: "small", text: "Descendre", "aria-label": "Descendre « " + titre + " »", onclick: function () { bouger(1); } }) : null,
+          h("button", { type: "button", class: "small", text: "Supprimer", "aria-label": "Supprimer « " + titre + " »", onclick: function () { if (!window.confirm("Supprimer « " + titre + " » ?")) return; liste0.splice(i, 1); cvSauver(); cvFocus = estExp ? "cv-h-exp" : "cv-h-form"; rendre(); annoncer("« " + titre + " » supprimée."); } })])]));
+    };
+    out.push(h("section", { class: "carte", "aria-labelledby": "cv-h-exp" }, [h("h2", { id: "cv-h-exp", tabindex: "-1", text: "Expériences professionnelles (" + CV.experiences.length + ")" }), h("p", { class: "muted petit", style: "margin:0 0 8px", text: "De la plus récente à la plus ancienne." })]
+      .concat(CV.experiences.map(function (e, i) { return bloc(CV.experiences, i, "exp"); }))
+      .concat([h("button", { type: "button", class: "primary", text: "Ajouter une expérience", onclick: function () { CV.experiences.push(expVierge()); cvSauver(); cvFocus = "exp-" + (CV.experiences.length - 1) + "-poste"; rendre(); annoncer("Nouvelle expérience ajoutée."); } })])));
+    out.push(h("section", { class: "carte", "aria-labelledby": "cv-h-form" }, [h("h2", { id: "cv-h-form", tabindex: "-1", text: "Formation (" + CV.formations.length + ")" })]
+      .concat(CV.formations.map(function (e, i) { return bloc(CV.formations, i, "form"); }))
+      .concat([h("button", { type: "button", class: "primary", text: "Ajouter une formation", onclick: function () { CV.formations.push(formVierge()); cvSauver(); cvFocus = "form-" + (CV.formations.length - 1) + "-diplome"; rendre(); annoncer("Nouvelle formation ajoutée."); } })])));
+    out.push(h("section", { class: "carte", "aria-labelledby": "cv-h-comp" }, [h("h2", { id: "cv-h-comp", text: "Compétences, qualités et langues" }),
+      champ(CV, "competences", "Compétences, une catégorie par ligne", { multi: true, rows: 5, full: true, aide: "Exemple : Outils : Excel avancé, Power BI, ERP Genesys" }),
+      champ(CV, "qualites", "Qualités, séparées par des virgules", { multi: true, rows: 2, full: true }),
+      champ(CV, "langues", "Langues, une par ligne", { multi: true, rows: 3, full: true, aide: "Exemple : Anglais : intermédiaire (B2)" })]));
+    return { titre: "Mon CV vitrine", onglet: "accueil", retour: true, contenu: out };
+  }
+
+  /* ---------- Écran : adapter le CV et la lettre à une offre ---------- */
+  function ecranAdapter(id) {
+    var c = trouver(id); if (!c) return ecranIntrouvable();
+    var out = [], ad = c.cvAdapte;
+    if (cvVide()) {
+      out.push(carte("Commencez par votre CV vitrine", [h("p", { style: "margin:0 0 12px", text: "Pour adapter un CV à cette offre, l'application a besoin de votre CV vitrine, avec toute votre expérience." }), h("a", { class: "bouton primary", href: "#cv", text: "Créer ou importer mon CV vitrine" })]));
+      return { titre: "CV et lettre : " + c.entreprise, retour: true, onglet: "candidatures", contenu: out };
+    }
+    var ta = h("textarea", { id: "offre-texte", rows: 8, "aria-describedby": "offre-aide" }); ta.value = c.offre || "";
+    ta.addEventListener("change", function () { c.offre = ta.value; enregistrer(); });
+    out.push(h("section", { class: "carte", "aria-labelledby": "ad-h-offre" }, [h("h2", { id: "ad-h-offre", text: "1. L'offre" }),
+      h("div", { class: "field" }, [h("label", { for: "offre-texte", text: "Texte de l'annonce" }), ta, h("p", { id: "offre-aide", class: "muted petit", style: "margin:4px 0 0", text: "Copiez tout le texte de l'annonce, puis collez-le ici." })]),
+      h("button", { type: "button", class: "primary full", style: "margin-top:12px", text: ad ? "Refaire l'analyse et l'adaptation" : "Analyser l'offre et adapter mon CV", onclick: function () {
+        c.offre = ta.value.trim(); if (c.offre.length < 80) { annoncer("Collez d'abord le texte complet de l'annonce."); ta.focus(); return; }
+        var anc = c.cvAdapte; c.cvAdapte = adapter(c); if (anc) c.cvAdapte.pourquoi = anc.pourquoi || "";
+        journal(c, "CV adapté à l'offre (correspondance " + c.cvAdapte.score + " %)"); enregistrer(); cvFocus = "ad-h-resultat"; rendre();
+        annoncer("Analyse terminée. Correspondance avec votre CV : " + c.cvAdapte.score + " %. " + c.cvAdapte.manquants.length + " mot(s)-clé(s) de l'offre absent(s) de votre CV.");
+      } })]));
+    if (!ad) return { titre: "CV et lettre : " + c.entreprise, retour: true, onglet: "candidatures", contenu: out };
+
+    var sauver = function () { enregistrer(); };
+    var manq = ad.manquants.filter(function (n) { return ad.ajoutes.indexOf(n) < 0; });
+    out.push(h("section", { class: "carte", "aria-labelledby": "ad-h-resultat" }, [h("h2", { id: "ad-h-resultat", tabindex: "-1", text: "2. Correspondance avec l'offre : " + ad.score + " %" }),
+      h("p", { class: "petit", style: "margin:0 0 8px", text: ad.score >= 75 ? "Très bonne correspondance." : ad.score >= 50 ? "Correspondance correcte : vérifiez les mots-clés absents." : "Correspondance faible : cette offre demande des compétences peu présentes dans votre CV." }),
+      h("h3", { text: "Mots-clés de l'offre présents dans votre CV (" + ad.presents.length + ")" }),
+      ad.presents.length ? h("ul", { class: "liste-kw" }, ad.presents.map(function (n) { return h("li", { text: n }); })) : h("p", { class: "vide", text: "Aucun." }),
+      h("h3", { text: "Mots-clés de l'offre absents de votre CV (" + manq.length + ")" }),
+      h("p", { class: "muted petit", style: "margin:0 0 8px", text: "Ajoutez un mot-clé seulement si vous avez vraiment cette compétence : le recruteur vous interrogera dessus." }),
+      manq.length ? h("ul", { class: "liste-kw" }, manq.map(function (n) { return h("li", null, [n + " ", h("button", { type: "button", class: "small", text: "Je le maîtrise : l'ajouter", "aria-label": "Je maîtrise « " + n + " » : l'ajouter au CV adapté", onclick: function () { ad.ajoutes.push(n); ajusterPage(ad); sauver(); cvFocus = "ad-h-resultat"; rendre(); annoncer("« " + n + " » ajouté au CV adapté, dans les compétences."); } })]); })) : h("p", { class: "vide", text: "Aucun : votre CV couvre toute l'offre." }),
+      ad.ajoutes.length ? h("p", { class: "petit", style: "margin:8px 0 0", text: "Ajoutés par vous : " + ad.ajoutes.join(", ") + "." }) : null]));
+
+    var ch = function (k, label, multi) { var el = multi ? h("textarea", { id: "ad-" + k, rows: 6 }) : h("input", { id: "ad-" + k, type: "text" }); el.value = ad[k] || ""; el.addEventListener("change", function () { ad[k] = el.value; sauver(); var a = document.querySelector(".feuille"); if (a) a.replaceWith(apercuCV(ad)); annoncer("Modification enregistrée."); }); return h("div", { class: "field full" }, [h("label", { for: "ad-" + k, text: label }), el]); };
+    var nomCV = "CV_" + slug(CV.nom) + "_" + slug(c.entreprise) + ".docx";
+    out.push(h("section", { class: "carte", "aria-labelledby": "ad-h-cv" }, [h("h2", { id: "ad-h-cv", text: "3. Votre CV adapté" }),
+      h("p", { class: "muted petit", style: "margin:0 0 12px", text: "Les missions les plus utiles pour cette offre sont placées en premier, et les mots-clés de l'offre sont mis en gras. Pour changer une mission, modifiez votre CV vitrine puis refaites l'adaptation." }),
+      h("div", { class: "champs" }, [ch("titre", "Titre du CV"), ch("motsCles", "Ligne de mots-clés sous le titre"), ch("profil", "Profil", true)]),
+      h("div", { class: "boutons", style: "margin:12px 0" }, [
+        h("button", { type: "button", class: "primary", text: "Télécharger le CV en Word", onclick: function () { annoncer("Préparation du fichier Word."); docxCV(ad, nomCV).then(function () { journal(c, "CV adapté téléchargé (Word)"); enregistrer(); annoncer("CV téléchargé dans le dossier Téléchargements."); }).catch(function (e) { annoncer(e.message); }); } }),
+        h("a", { class: "bouton", href: "#imprimer-cv-" + c.id, text: "Version PDF" })]),
+      h("details", null, [h("summary", { text: "Lire l'aperçu du CV adapté" }), apercuCV(ad)])]));
+
+    var pq = h("textarea", { id: "ad-pourquoi", rows: 3, "aria-describedby": "pq-aide" }); pq.value = ad.pourquoi || "";
+    pq.addEventListener("change", function () { ad.pourquoi = pq.value; sauver(); });
+    var lt = h("textarea", { id: "ad-lettre", rows: 16 }); lt.value = ad.lettre || "";
+    lt.addEventListener("change", function () { ad.lettre = lt.value; sauver(); annoncer("Lettre enregistrée."); });
+    var ent = (c.entreprise || "").replace(/\(.*?\)/g, "").trim() || "cette entreprise";
+    out.push(h("section", { class: "carte", "aria-labelledby": "ad-h-lettre" }, [h("h2", { id: "ad-h-lettre", text: "4. Votre lettre de motivation" }),
+      h("div", { class: "field" }, [h("label", { for: "ad-pourquoi", text: "Pourquoi " + ent + " ? En une ou deux phrases" }), pq, h("p", { id: "pq-aide", class: "muted petit", style: "margin:4px 0 0", text: "C'est la phrase qui fait la différence : parlez de ce que fait l'entreprise, de ses valeurs ou de ses produits." })]),
+      h("button", { type: "button", class: "primary full", style: "margin:12px 0", text: ad.lettre ? "Générer à nouveau la lettre" : "Générer la lettre", onclick: function () {
+        ad.pourquoi = pq.value.trim(); if (ad.lettre && !window.confirm("Remplacer la lettre actuelle, y compris vos modifications ?")) return;
+        ad.lettre = genererLettre(c, ad); sauver(); cvFocus = "ad-lettre"; rendre(); annoncer("Lettre générée. Relisez-la et modifiez-la si besoin : elle est enregistrée automatiquement."); } }),
+      h("div", { class: "field" }, [h("label", { for: "ad-lettre", text: "Texte de la lettre (modifiable)" }), lt]),
+      ad.lettre ? h("div", { class: "boutons", style: "margin-top:12px" }, [
+        h("button", { type: "button", class: "primary", text: "Télécharger la lettre en Word", onclick: function () { ad.lettre = lt.value; sauver(); docxLettre(ad.lettre, c, "Lettre_" + slug(CV.nom) + "_" + slug(c.entreprise) + ".docx").then(function () { journal(c, "Lettre de motivation téléchargée (Word)"); enregistrer(); annoncer("Lettre téléchargée dans le dossier Téléchargements."); }).catch(function (e) { annoncer(e.message); }); } }),
+        h("a", { class: "bouton", href: "#imprimer-lettre-" + c.id, text: "Version PDF" }),
+        h("button", { type: "button", text: "Copier la lettre", onclick: function () { copierTexte(lt.value, "Lettre copiée."); } })]) : null]));
+
+    out.push(h("section", { class: "carte", "aria-labelledby": "ad-h-claude" }, [h("h2", { id: "ad-h-claude", text: "5. Pour une offre importante : Claude" }),
+      h("p", { class: "petit", style: "margin:0 0 12px", text: "Pour un CV et une lettre entièrement réécrits pour cette offre, copiez la demande préparée, puis collez-la dans Claude. Elle contient l'offre, votre CV vitrine et les consignes : une page, compatible ATS, rien d'inventé." }),
+      h("div", { class: "boutons" }, [h("button", { type: "button", class: "primary", text: "Copier la demande pour Claude", onclick: function () { copierTexte(demandeClaude(c), "Demande copiée. Ouvrez Claude et collez-la."); } }), h("a", { class: "bouton", href: "https://claude.ai/new", target: "_blank", rel: "noopener", text: "Ouvrir Claude" })])]));
+    return { titre: "CV et lettre : " + c.entreprise, retour: true, onglet: "candidatures", contenu: out };
+  }
+  function copierTexte(t, msg) {
+    var ok = function () { annoncer(msg); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(ok, function () { secours(); }); else secours();
+    function secours() { var z = h("textarea", { style: "position:fixed;left:-9999px", "aria-hidden": "true" }); z.value = t; document.body.appendChild(z); z.select(); try { document.execCommand("copy"); ok(); } catch (e) { annoncer("La copie a échoué."); } z.remove(); }
+  }
+  function ecranImprimer(type, id) {
+    var c = trouver(id); if (!c || !c.cvAdapte) return ecranIntrouvable();
+    var ad = c.cvAdapte, doc;
+    if (type === "cv") doc = apercuCV(ad);
+    else {
+      doc = h("article", { class: "feuille lettre", "aria-label": "Lettre de motivation" }, [
+        h("p", null, [h("strong", { text: CV.nom }), h("br"), [CV.ville, CV.tel, CV.mail].filter(Boolean).join(" | ")]),
+        h("p", { class: "f-droite", text: (c.entreprise || "").replace(/\(.*?\)/g, "").trim() }),
+        h("p", { class: "f-droite", text: (CV.ville ? CV.ville.replace(/\s*\(\d+\)/, "") + ", le " : "Le ") + new Date().toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }) }),
+        h("p", null, [h("strong", { text: "Objet : " }), "Candidature au poste de " + titrePoste(c).charAt(0).toLowerCase() + titrePoste(c).slice(1)])
+      ].concat((ad.lettre || "").split(/\n\s*\n/).filter(function (x) { return x.trim(); }).map(function (p) { return h("p", { text: p.trim() }); })));
+    }
+    return { titre: type === "cv" ? "CV : " + c.entreprise : "Lettre : " + c.entreprise, retour: true, onglet: "candidatures", impression: true, contenu: [
+      h("div", { class: "carte no-print" }, [h("p", { class: "petit", style: "margin:0 0 12px", text: "Touchez le bouton, puis choisissez « Enregistrer au format PDF » comme imprimante." }), h("button", { type: "button", class: "primary full", text: "Imprimer ou enregistrer en PDF", onclick: function () { window.print(); } })]), doc] };
+  }
+
   function ecranIntrouvable() { return { titre: "Introuvable", retour: true, onglet: "candidatures", contenu: [carte(null, [h("p", { text: "Cette candidature n'existe plus." }), h("a", { class: "bouton", href: "#candidatures", text: "Retour à la liste" })])] }; }
 
   /* ================= Actions ================= */
@@ -666,7 +1166,7 @@
     setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
   }
   function sauvegarder() {
-    telecharger("sauvegarde-candidatures-valerie-" + iso(aujourdHui()) + ".json", JSON.stringify({ version: 3, profil: PROFIL, reglages: REG, banque: BANQUE === BANQUE_DEFAUT ? undefined : BANQUE, gmail: { clientId: GM.clientId }, candidatures: liste }, null, 2), "application/json");
+    telecharger("sauvegarde-candidatures-valerie-" + iso(aujourdHui()) + ".json", JSON.stringify({ version: 3, profil: PROFIL, reglages: REG, banque: BANQUE === BANQUE_DEFAUT ? undefined : BANQUE, gmail: { clientId: GM.clientId }, cv: cvVide() ? undefined : CV, candidatures: liste }, null, 2), "application/json");
     ecrireLS(CLE_SAUV, iso(aujourdHui())); annoncer("Sauvegarde téléchargée dans le dossier Téléchargements."); rendre();
   }
   function exporterCSV() {
@@ -689,6 +1189,7 @@
         liste = arr.map(function (c) { c.id = c.id || nouvelId(); return normaliser(c); });
         if (d.profil) { Object.keys(PROFIL).forEach(function (k) { if (d.profil[k]) PROFIL[k] = d.profil[k]; }); ecrireLS(CLE_PROFIL, JSON.stringify(PROFIL)); }
         if (d.banque && Array.isArray(d.banque.general)) { BANQUE = d.banque; ecrireLS(CLE_BANQUE, JSON.stringify(BANQUE)); }
+        if (d.cv) { CV = cvNormaliser(d.cv); cvSauver(); }
         if (d.gmail && d.gmail.clientId) { GM.clientId = d.gmail.clientId; gmSauver(); }
         if (d.reglages) { Object.keys(REG).forEach(function (k) { if (d.reglages[k] != null) REG[k] = d.reglages[k]; }); ecrireLS(CLE_REG, JSON.stringify(REG)); }
         enregistrer(); rendre(); annoncer("Sauvegarde restaurée : " + liste.length + " candidatures.");
@@ -1043,6 +1544,9 @@
     else if ((m = hsh.match(/^simulation-(.+)$/))) e = ecranSimulation(m[1]);
     else if (hsh === "entrainement") e = ecranEntrainement();
     else if (hsh === "emails") e = ecranEmails();
+    else if (hsh === "cv") e = ecranCV();
+    else if ((m = hsh.match(/^adapter-(.+)$/))) e = ecranAdapter(m[1]);
+    else if ((m = hsh.match(/^imprimer-(cv|lettre)-(.+)$/))) e = ecranImprimer(m[1], m[2]);
     else if (hsh === "ajouter") e = ecranFormulaire(null);
     else if (hsh === "candidatures") e = ecranListe();
     else if (hsh === "reglages") e = ecranReglages();
@@ -1051,10 +1555,12 @@
     var actif = document.activeElement && document.activeElement.id;
     var zone = $("ecran"); zone.innerHTML = ""; e.contenu.forEach(function (x) { if (x) zone.appendChild(x); });
     $("titre-ecran").textContent = e.titre;
+    document.body.classList.toggle("impression", !!e.impression);
     $("btn-retour").hidden = !e.retour;
     document.querySelectorAll(".tabbar a").forEach(function (a) { if (a.getAttribute("data-onglet") === e.onglet) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
     majCompteur();
-    if (focusTitre) {
+    if (cvFocus && $(cvFocus)) { var cf = $(cvFocus); cvFocus = null; cf.focus(); if (cf.scrollIntoView) cf.scrollIntoView({ block: "center" }); }
+    else if (focusTitre) {
       window.scrollTo(0, 0);
       if (e.focus && $(e.focus)) { var f = $(e.focus); f.focus(); if (f.tagName === "TEXTAREA") { try { f.setSelectionRange(0, 0); } catch (x) {} f.scrollTop = 0; } } else $("titre-ecran").focus();
     } else if (actif && $(actif)) { $(actif).focus(); }
