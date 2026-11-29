@@ -5,7 +5,7 @@
   var APP_NOM = "Mes Candidatures"; /* nom provisoire : à changer ici, dans index.html (<title>, .marque) et manifest.webmanifest */
   var CLE = "suivi-candidatures-valerie-v1", CLE_SAUV = "suivi-candidatures-valerie-derniere-sauvegarde", CLE_REG = "suivi-candidatures-valerie-reglages", CLE_NOTIF = "suivi-candidatures-valerie-notif-jour";
   var CLE_PROFIL = "suivi-candidatures-valerie-profil";
-  var PROFIL = { prenom: "", nom: "", tel: "", mail: "", metier: "", ville: "" };
+  var PROFIL = { prenom: "", nom: "", tel: "", mail: "", metier: "", ville: "", mobilite: "", linkedin: "" };
   var TYPES_FINANCE = ["Contrôle de gestion", "Gestion financière", "Comptabilité fournisseurs", "Comptabilité cabinet", "Cash control", "Autre"];
   var TYPES_GENERIQUES = ["Finance et comptabilité", "Commerce et vente", "Administratif et RH", "Informatique et numérique", "Santé et social", "Autre"];
   var TYPES = TYPES_GENERIQUES.slice();
@@ -152,6 +152,11 @@
     var out = [];
     var bonjour = h("p", { class: "muted", style: "margin:0 0 12px" }, ["Bonjour" + (PROFIL.prenom ? " " + PROFIL.prenom : "") + ". Nous sommes le " + lisible(iso(aujourdHui())) + "."]);
     out.push(bonjour);
+    out.push(h("nav", { class: "raccourcis", "aria-label": "Raccourcis" }, [["#offres", "Chercher des offres", "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-4.3-4.3"], ["#profil", "Mon profil", "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0"], ["#cv", "Mon CV", "M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6"], ["#entrainement", "S'entraîner", "M4 5h16v11H8l-4 4zM9 10h6"]].map(function (x) {
+      var ic = document.createElementNS("http://www.w3.org/2000/svg", "svg"); ic.setAttribute("viewBox", "0 0 24 24"); ic.setAttribute("aria-hidden", "true"); ic.setAttribute("fill", "none"); ic.setAttribute("stroke", "currentColor"); ic.setAttribute("stroke-width", "2");
+      var pth = document.createElementNS("http://www.w3.org/2000/svg", "path"); pth.setAttribute("d", x[2]); ic.appendChild(pth);
+      return h("a", { href: x[0], class: "raccourci" }, [ic, h("span", { text: x[1] })]); })));
+    if (!VERR.actif) out.push(h("div", { class: "alert", role: "note" }, [h("strong", { text: "Protégez vos données : " }), "créez un code de connexion. ", h("a", { href: "#profil", text: "Le faire dans Mon profil" })]));
     if (!liste.length) {
       out.push(carte("Bienvenue", [
         h("p", { style: "margin:0 0 12px", text: "Aucune candidature sur ce téléphone pour l'instant. Si vous avez reçu un fichier de départ ou une sauvegarde, importez-le depuis Réglages. Sinon, ajoutez votre première candidature." }),
@@ -461,8 +466,7 @@
       el.addEventListener("change", function () { PROFIL[k] = el.value.trim(); ecrireLS(CLE_PROFIL, JSON.stringify(PROFIL)); annoncer("Profil enregistré."); });
       return h("div", { class: "field" }, [h("label", { for: "p-" + k, text: label }), el]);
     };
-    out.push(carte("Mon profil", [h("div", { class: "champs deux" }, [champP("prenom", "Prénom"), champP("nom", "Nom complet"), champP("metier", "Métier recherché"), champP("ville", "Ville de recherche"), champP("tel", "Téléphone", "tel"), champP("mail", "E-mail", "email")]),
-      h("p", { class: "muted petit", style: "margin:8px 0 0", text: "Le nom, le téléphone et l'e-mail servent de signature dans les relances. Le métier et la ville préremplissent la recherche d'offres." })]));
+    out.push(carte("Mon profil et connexion", [h("p", { style: "margin:0 0 12px", text: "Vos informations, votre métier recherché, votre CV vitrine et votre code de connexion sont réunis dans Mon profil." }), h("a", { class: "bouton primary", href: "#profil", text: "Ouvrir Mon profil" })]));
     var typesTa = h("textarea", { id: "r-types", rows: 6 }); typesTa.value = TYPES.join("\n");
     typesTa.addEventListener("change", function () { var t = typesTa.value.split(/\r?\n/).map(function (x) { return x.trim(); }).filter(Boolean); if (t.indexOf("Autre") < 0) t.push("Autre"); TYPES = t; REG.types = t; ecrireLS(CLE_REG, JSON.stringify(REG)); typesTa.value = t.join("\n"); annoncer("Catégories enregistrées."); });
     out.push(carte("Catégories de postes", [h("div", { class: "field" }, [h("label", { for: "r-types", text: "Une catégorie par ligne" }), typesTa]), h("p", { class: "muted petit", style: "margin:8px 0 0", text: "Elles servent à classer et filtrer vos candidatures. Les six premières ont chacune leur couleur." })]));
@@ -486,6 +490,7 @@
       ]),
       h("div", { class: "field", style: "margin-top:12px" }, [h("label", { for: "f-import", text: "Restaurer une sauvegarde (fichier .json)" }), imp])
     ]));
+    out.push(carte("Écran de bienvenue", [h("a", { class: "bouton", href: "#bienvenue", text: "Revoir l'écran de bienvenue" })]));
     out.push(carte("À propos", [h("p", { class: "muted petit", style: "margin:0 0 8px", text: APP_NOM + ", version 4. Fonctionne sans connexion. Vos données restent sur ce téléphone : elles ne sont envoyées à aucun serveur." }), h("a", { href: "#confidentialite", text: "Confidentialité et mentions légales" })]));
     return { titre: "Réglages", onglet: "reglages", contenu: out };
   }
@@ -1012,7 +1017,7 @@
       var f = imp.files && imp.files[0]; if (!f) return;
       if (!cvVide() && !window.confirm("Remplacer votre CV vitrine actuel par celui du fichier « " + f.name + " » ?")) { imp.value = ""; return; }
       annoncer("Lecture du fichier en cours.");
-      lireFichierCV(f).then(function (d) { CV = d; cvSauver(); cvFocus = "cv-h-ident"; rendre(); annoncer("CV importé. Vérifiez chaque rubrique : l'import automatique peut mal placer certaines lignes."); })
+      lireFichierCV(f).then(function (d) { CV = d; syncIdentite(false); syncIdentite(true); cvFocus = "cv-h-ident"; rendre(); annoncer("CV importé. Vérifiez chaque rubrique : l'import automatique peut mal placer certaines lignes."); })
         .catch(function (err) { annoncer(err.message || "Ce fichier n'a pas pu être lu."); }).then(function () { imp.value = ""; });
     });
     out.push(carte(cvVide() ? "Créer votre CV vitrine" : "Votre CV vitrine", [
@@ -1032,10 +1037,11 @@
     };
     var acc = h("select", { id: "cv-accord" }, [h("option", { value: "f", text: "Au féminin (heureuse, formée…)" }), h("option", { value: "m", text: "Au masculin (heureux, formé…)" })]); acc.value = CV.accord;
     acc.addEventListener("change", function () { CV.accord = acc.value; cvSauver(); annoncer("Réglage enregistré."); });
-    out.push(h("section", { class: "carte", "aria-labelledby": "cv-h-ident" }, [h("h2", { id: "cv-h-ident", tabindex: "-1", text: "Identité" }), h("div", { class: "champs deux" }, [
-      champ(CV, "nom", "Nom complet", { auto: "name" }), champ(CV, "titre", "Titre du CV (métier visé)"), champ(CV, "ville", "Ville (département)"), champ(CV, "mobilite", "Mobilité"),
-      champ(CV, "tel", "Téléphone", { type: "tel", auto: "tel" }), champ(CV, "mail", "E-mail", { type: "email", auto: "email" }), champ(CV, "linkedin", "Profil LinkedIn"),
-      h("div", { class: "field" }, [h("label", { for: "cv-accord", text: "Accords dans les textes" }), acc])])]));
+    out.push(h("section", { class: "carte", "aria-labelledby": "cv-h-ident" }, [h("h2", { id: "cv-h-ident", tabindex: "-1", text: "En-tête du CV" }),
+      h("p", { style: "margin:0 0 4px" }, [h("strong", { text: PROFIL.nom || "Nom à compléter" })]),
+      h("p", { class: "muted petit", style: "margin:0 0 8px", text: [PROFIL.ville, PROFIL.mobilite ? "Mobilité : " + PROFIL.mobilite : "", PROFIL.tel, PROFIL.mail, PROFIL.linkedin].filter(Boolean).join(" | ") || "Coordonnées à compléter" }),
+      h("a", { href: "#profil", text: "Modifier mes coordonnées dans Mon profil" }),
+      h("div", { class: "champs deux", style: "margin-top:12px" }, [champ(CV, "titre", "Titre du CV (métier visé)"), h("div", { class: "field" }, [h("label", { for: "cv-accord", text: "Accords dans les textes" }), acc])])]));
     out.push(h("section", { class: "carte", "aria-labelledby": "cv-h-profil" }, [h("h2", { id: "cv-h-profil", text: "Profil" }), champ(CV, "profil", "Présentation en 3 ou 4 phrases, sans nommer d'entreprise visée", { multi: true, rows: 6, full: true, aide: "L'application ajoutera à la fin une phrase sur le poste visé." })]));
 
     var bloc = function (liste0, i, type) {
@@ -1153,13 +1159,23 @@
   var RECH = { q: "", l: "", c: "" };
   try { var rq0 = JSON.parse(lireLS(CLE_RECH) || "null"); if (rq0) Object.keys(RECH).forEach(function (k) { if (rq0[k] != null) RECH[k] = rq0[k]; }); } catch (e) {}
   if (!RECH.q) RECH.q = PROFIL.metier || ""; if (!RECH.l) RECH.l = PROFIL.ville || "";
-  var PARTAGE = null;
+  var PARTAGE = null, CLE_BROUILLON = "suivi-candidatures-valerie-brouillon-offre";
+  var BROUILLON = { ent: "", poste: "", lien: "", texte: "" };
+  try { var br0 = JSON.parse(lireLS(CLE_BROUILLON) || "null"); if (br0) Object.keys(BROUILLON).forEach(function (k) { if (br0[k]) BROUILLON[k] = br0[k]; }); } catch (e) {}
+  function sauverBrouillon() { ecrireLS(CLE_BROUILLON, JSON.stringify(BROUILLON)); }
+  function nettoyerLien(u) { return (u || "").replace(/#:~:text=.*$/, "").replace(/[)\].,;]+$/, ""); }
   (function () {
     try {
       var p = new URLSearchParams(location.search), t = p.get("titre") || "", x = p.get("texte") || "", u = p.get("lien") || "";
       if (t || x || u) {
         if (!u) { var mu = x.match(/https?:\/\/\S+/); if (mu) { u = mu[0]; x = x.replace(u, "").trim(); } }
+        u = nettoyerLien(u);
         PARTAGE = { titre: t, texte: x, lien: u };
+        if (u && !BROUILLON.lien) BROUILLON.lien = u;
+        if (x.length > 150) BROUILLON.texte = BROUILLON.texte ? BROUILLON.texte + "\n\n" + x : x;
+        if (!BROUILLON.poste) BROUILLON.poste = devinerPoste(t, x.length > 150 ? x : "");
+        if (!BROUILLON.ent) BROUILLON.ent = devinerEntreprise(t, x.length > 150 ? x : "");
+        sauverBrouillon();
         history.replaceState(null, "", location.pathname + "#offres");
       }
     } catch (e) {}
@@ -1182,7 +1198,7 @@
     return u ? "Site de l'entreprise ou autre" : "";
   }
   function devinerPoste(titre, texte) {
-    var t = (titre || "").split(/\s[-–|]\s/)[0].trim();
+    var t = (titre || "").split(/\s[-–|]\s/)[0].replace(/^(offre d'emploi|offre|emploi|job)\s*:?\s*/i, "").trim();
     if (t && t.length <= 90) return t;
     var l = (texte || "").split(/\r?\n/).map(function (x) { return x.trim(); }).filter(Boolean)[0] || "";
     return l.length <= 90 ? l : "";
@@ -1217,33 +1233,48 @@
       h("p", { class: "muted petit", style: "margin:12px 0 8px", text: "Choisissez un site : la recherche s'ouvre déjà remplie. Quand une annonce vous plaît, utilisez le bouton « Partager » du navigateur et choisissez " + APP_NOM + ", ou copiez l'annonce dans le formulaire ci-dessous." }),
       liens]));
 
-    var pv = PARTAGE || {};
-    var fe = h("input", { id: "of-ent", type: "text", value: devinerEntreprise(pv.titre, pv.texte), autocomplete: "organization" });
-    var fp = h("input", { id: "of-poste", type: "text", value: devinerPoste(pv.titre, pv.texte), autocomplete: "off" });
-    var fu = h("input", { id: "of-lien", type: "url", value: pv.lien || "", autocomplete: "url", inputmode: "url" });
-    var ft = h("textarea", { id: "of-texte", rows: 8 }); ft.value = pv.texte || "";
+    var fe = h("input", { id: "of-ent", type: "text", value: BROUILLON.ent, autocomplete: "organization" });
+    var fp = h("input", { id: "of-poste", type: "text", value: BROUILLON.poste, autocomplete: "off" });
+    var fu = h("input", { id: "of-lien", type: "url", value: BROUILLON.lien, autocomplete: "url", inputmode: "url" });
+    var ft = h("textarea", { id: "of-texte", rows: 8, "aria-describedby": "of-texte-aide" }); ft.value = BROUILLON.texte;
+    var memo = function () { BROUILLON.ent = fe.value; BROUILLON.poste = fp.value; BROUILLON.lien = fu.value; BROUILLON.texte = ft.value; sauverBrouillon(); };
+    [fe, fp, fu, ft].forEach(function (el) { el.addEventListener("change", memo); });
+    var completer = function () { if (!fp.value) fp.value = devinerPoste("", ft.value); if (!fe.value) fe.value = devinerEntreprise("", ft.value); var mu = !fu.value && ft.value.match(/https?:\/\/\S+/); if (mu) fu.value = nettoyerLien(mu[0]); memo(); };
+    var coller = function () {
+      if (!(navigator.clipboard && navigator.clipboard.readText)) { ft.focus(); annoncer("Appuyez longuement dans le champ « Texte de l'annonce », puis choisissez « Coller »."); return; }
+      navigator.clipboard.readText().then(function (t) {
+        t = (t || "").trim();
+        if (!t) { annoncer("Le presse-papiers est vide. Copiez d'abord le texte de l'annonce."); return; }
+        if (/^https?:\/\/\S+$/.test(t)) { fu.value = nettoyerLien(t); memo(); annoncer("Lien collé. Copiez maintenant le texte de l'annonce, puis touchez de nouveau « Coller l'annonce »."); return; }
+        ft.value = ft.value.trim() ? ft.value.trim() + "\n\n" + t : t; completer(); annoncer("Annonce collée (" + t.length + " caractères). Vérifiez l'entreprise et le poste."); fe.value ? fp.focus() : fe.focus();
+      }, function () { ft.focus(); annoncer("L'application n'a pas pu lire le presse-papiers. Appuyez longuement dans le champ « Texte de l'annonce », puis choisissez « Coller »."); });
+    };
     var ftype = h("select", { id: "of-type" }, TYPES.map(function (t) { return h("option", { value: t, text: t }); }));
-    ft.addEventListener("change", function () { if (!fp.value) fp.value = devinerPoste("", ft.value); if (!fe.value) fe.value = devinerEntreprise("", ft.value); var mu = !fu.value && ft.value.match(/https?:\/\/\S+/); if (mu) fu.value = mu[0]; });
+    ft.addEventListener("change", completer);
     var ajouter = function (adapterEnsuite) {
       if (!fe.value.trim()) { annoncer("Indiquez le nom de l'entreprise."); fe.focus(); return; }
       if (!fp.value.trim()) { annoncer("Indiquez l'intitulé du poste."); fp.focus(); return; }
       var c = vierge(); c.entreprise = fe.value.trim(); c.poste = fp.value.trim(); c.url = fu.value.trim(); c.offre = ft.value.trim(); c.type = ftype.value;
       c.canal = siteDe(c.url); c.lieu = RECH.l || ""; c.contrat = RECH.c || ""; c.preparee = iso(aujourdHui());
       journal(c, "Annonce ajoutée" + (c.canal ? " depuis " + c.canal : ""));
-      liste.push(c); enregistrer(); PARTAGE = null;
-      location.hash = adapterEnsuite && c.offre.length >= 80 ? "#adapter-" + c.id : "#fiche-" + c.id;
+      liste.push(c); enregistrer(); PARTAGE = null; BROUILLON = { ent: "", poste: "", lien: "", texte: "" }; sauverBrouillon();
+      if (adapterEnsuite && c.offre.length < 80) { liste.pop(); enregistrer(); BROUILLON = { ent: c.entreprise, poste: c.poste, lien: c.url, texte: c.offre }; sauverBrouillon(); annoncer("Il manque le texte de l'annonce : copiez-le sur le site, puis touchez « Coller l'annonce »."); ft.focus(); return; }
+      location.hash = adapterEnsuite ? "#adapter-" + c.id : "#fiche-" + c.id;
       setTimeout(function () { annoncer("Candidature " + c.entreprise + " ajoutée." + (adapterEnsuite && c.offre.length < 80 ? " Collez le texte de l'annonce pour adapter votre CV." : "")); }, 150);
     };
     out.push(h("section", { class: "carte", "aria-labelledby": "of-h-ajout" }, [h("h2", { id: "of-h-ajout", tabindex: "-1", text: PARTAGE ? "Annonce reçue : vérifiez et ajoutez-la" : "Ajouter une annonce trouvée" }),
+      h("ol", { class: "etapes-ajout" }, [h("li", { text: "Sur le site, sélectionnez tout le texte de l'annonce, puis « Copier »." }), h("li", { text: "Revenez ici et touchez « Coller l'annonce »." }), h("li", { text: "Vérifiez l'entreprise et le poste, puis « Ajouter et adapter mon CV »." })]),
+      h("button", { type: "button", class: "primary full", style: "margin:4px 0 12px", text: "Coller l'annonce", onclick: coller }),
       h("div", { class: "champs deux" }, [
         h("div", { class: "field" }, [h("label", { for: "of-ent", text: "Entreprise" }), fe]),
         h("div", { class: "field" }, [h("label", { for: "of-poste", text: "Intitulé du poste" }), fp]),
         h("div", { class: "field" }, [h("label", { for: "of-lien", text: "Lien de l'annonce" }), fu]),
         h("div", { class: "field" }, [h("label", { for: "of-type", text: "Catégorie" }), ftype]),
-        h("div", { class: "field full" }, [h("label", { for: "of-texte", text: "Texte de l'annonce (copier-coller)" }), ft])]),
+        h("div", { class: "field full" }, [h("label", { for: "of-texte", text: "Texte de l'annonce" }), ft, h("p", { id: "of-texte-aide", class: "muted petit", style: "margin:4px 0 0", text: "Indispensable pour adapter votre CV : le lien seul ne suffit pas, l'application ne peut pas lire les pages des sites d'emploi." })])]),
       h("div", { class: "boutons", style: "margin-top:12px" }, [
         h("button", { type: "button", class: "primary", text: "Ajouter et adapter mon CV", onclick: function () { ajouter(true); } }),
-        h("button", { type: "button", text: "Ajouter seulement", onclick: function () { ajouter(false); } })])]));
+        h("button", { type: "button", text: "Ajouter seulement", onclick: function () { ajouter(false); } }),
+        (BROUILLON.ent || BROUILLON.poste || BROUILLON.lien || BROUILLON.texte) ? h("button", { type: "button", text: "Tout effacer", onclick: function () { BROUILLON = { ent: "", poste: "", lien: "", texte: "" }; sauverBrouillon(); PARTAGE = null; rendre(); annoncer("Formulaire effacé."); } }) : null])]));
     if (PARTAGE) cvFocus = "of-h-ajout";
     return { titre: "Offres d'emploi", onglet: "offres", contenu: out };
   }
@@ -1256,7 +1287,7 @@
       carte("Bienvenue dans " + APP_NOM, [
         h("p", { style: "margin:0 0 8px", text: "Votre recherche d'emploi, organisée au même endroit :" }),
         h("ul", { style: "margin:0 0 12px;padding-left:20px" }, ["trouver des offres sur les grands sites d'emploi ;", "suivre vos candidatures et ne jamais oublier une relance ;", "adapter votre CV et votre lettre à chaque offre ;", "vous entraîner aux entretiens avec des mises en situation."].map(function (t) { return h("li", { text: t }); })),
-        h("p", { class: "muted petit", style: "margin:0", text: "Vos données restent sur votre téléphone. Aucun compte à créer." })]),
+        h("p", { class: "muted petit", style: "margin:0", text: "Vos données restent sur votre téléphone. Aucun compte à créer : vous pourrez protéger l'application par un code dans Mon profil." })]),
       carte("Faisons connaissance", [h("div", { class: "champs deux" }, [champ("prenom", "Votre prénom", "given-name"), champ("metier", "Métier recherché", "off", "Ex. : comptable"), champ("ville", "Ville de recherche", "address-level2", "Ex. : Lyon")]),
         h("button", { type: "button", class: "primary full", style: "margin-top:12px", text: "Commencer", onclick: function () {
           ["prenom", "metier", "ville"].forEach(function (k) { PROFIL[k] = $("b-" + k).value.trim(); }); ecrireLS(CLE_PROFIL, JSON.stringify(PROFIL)); ecrireLS(CLE_BIENV, "1");
@@ -1273,6 +1304,190 @@
       carte("Vos données restent chez vous", [p("Toutes vos informations (candidatures, CV, lettres, notes, simulations d'entretien) sont enregistrées uniquement sur votre appareil. Elles ne sont envoyées à aucun serveur de l'application : nous ne pouvons ni les lire, ni les vendre, ni les partager."), p("L'application ne contient ni publicité, ni outil de mesure d'audience, ni traceur."), p("Si vous désinstallez l'application ou effacez les données du navigateur, vos informations sont supprimées. Pensez à faire des sauvegardes depuis les Réglages.")]),
       carte("Services extérieurs", [p("Les boutons de recherche d'offres ouvrent des sites extérieurs (France Travail, Indeed, HelloWork, APEC, Welcome to the Jungle, LinkedIn, Google). Leur utilisation est soumise à leurs propres conditions et politiques de confidentialité."), p("Le bouton « Ouvrir Claude » ouvre le service d'Anthropic : seul le texte que vous choisissez d'y coller lui est transmis."), p("La connexion à Gmail est une option avancée, désactivée par défaut. Si vous l'activez, la lecture de vos e-mails se fait directement entre votre appareil et Google, en lecture seule.")]),
       carte("Vos droits", [p("Vous pouvez à tout moment exporter vos données (Réglages, Sauvegarder) ou les supprimer (désinstallation ou effacement des données)."), p("Éditeur : " + EDITEUR.nom + ". Contact : " + EDITEUR.contact + "."), p("Vous pouvez aussi adresser une réclamation à la CNIL (cnil.fr).")])] };
+  }
+
+  /* ================= Connexion par code secret ou empreinte ================= */
+  var CLE_VERROU = "suivi-candidatures-valerie-verrou";
+  var VERR = { actif: false, sel: "", hash: "", question: "", selR: "", hashR: "", bio: "", delai: 5 };
+  try { var v0 = JSON.parse(lireLS(CLE_VERROU) || "null"); if (v0) Object.keys(VERR).forEach(function (k) { if (v0[k] != null) VERR[k] = v0[k]; }); } catch (e) {}
+  function verrSauver() { ecrireLS(CLE_VERROU, JSON.stringify(VERR)); }
+  var VERROUILLE = !!VERR.actif, essais = 0, bloqueJusqua = 0, cacheDepuis = 0, verrMode = "code";
+  var QUESTIONS = ["Quel est le prénom de votre meilleur(e) ami(e) d'enfance ?", "Dans quelle ville êtes-vous né(e) ?", "Quel était le nom de votre école primaire ?", "Quel est votre plat préféré ?", "Quel est le prénom de votre grand-mère ?"];
+  function b64(buf) { var s = "", a = new Uint8Array(buf); for (var i = 0; i < a.length; i++) s += String.fromCharCode(a[i]); return btoa(s); }
+  function deB64(t) { var s = atob(t), a = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a; }
+  function alea(n) { var a = new Uint8Array(n); crypto.getRandomValues(a); return a; }
+  function hacher(texte, selB64) {
+    var enc = new TextEncoder();
+    return crypto.subtle.importKey("raw", enc.encode(texte), "PBKDF2", false, ["deriveBits"]).then(function (k) {
+      return crypto.subtle.deriveBits({ name: "PBKDF2", salt: deB64(selB64), iterations: 150000, hash: "SHA-256" }, k, 256);
+    }).then(b64);
+  }
+  function normReponse(t) { return nrm(t).replace(/[^a-z0-9]/g, ""); }
+  function codeValide(c) { return /^\d{4,12}$/.test(c); }
+  function definirCode(code) { VERR.sel = b64(alea(16)); return hacher(code, VERR.sel).then(function (hs) { VERR.hash = hs; }); }
+  function verifierCode(code) { return hacher(code, VERR.sel).then(function (hs) { return hs === VERR.hash; }); }
+  function bioDispo() { return !!(window.PublicKeyCredential && PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable) ? PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().catch(function () { return false; }) : Promise.resolve(false); }
+  function bioEnregistrer() {
+    return navigator.credentials.create({ publicKey: {
+      challenge: alea(32), rp: { name: APP_NOM, id: location.hostname },
+      user: { id: alea(16), name: PROFIL.mail || PROFIL.prenom || "utilisateur", displayName: PROFIL.prenom || "Utilisateur" },
+      pubKeyCredParams: [{ type: "public-key", alg: -7 }, { type: "public-key", alg: -257 }],
+      authenticatorSelection: { authenticatorAttachment: "platform", userVerification: "required", residentKey: "discouraged" }, timeout: 60000, attestation: "none"
+    } }).then(function (cr) { VERR.bio = b64(cr.rawId); verrSauver(); });
+  }
+  function bioVerifier() {
+    return navigator.credentials.get({ publicKey: { challenge: alea(32), allowCredentials: [{ type: "public-key", id: deB64(VERR.bio), transports: ["internal"] }], userVerification: "required", timeout: 60000, rpId: location.hostname } })
+      .then(function (a) { var d = new Uint8Array(a.response.authenticatorData); return !!(d[32] & 0x04); });
+  }
+  function deverrouiller() { VERROUILLE = false; essais = 0; verrMode = "code"; rendre(true); annoncer("Bienvenue" + (PROFIL.prenom ? " " + PROFIL.prenom : "") + "."); }
+  document.addEventListener("visibilitychange", function () {
+    if (!VERR.actif) return;
+    if (document.hidden) cacheDepuis = Date.now();
+    else if (!VERROUILLE && cacheDepuis && Date.now() - cacheDepuis >= VERR.delai * 60000) { VERROUILLE = true; rendre(true); }
+  });
+
+  function ecranVerrou() {
+    var out = [];
+    var entete = h("section", { class: "carte verrou-entete", "aria-labelledby": "v-h" }, [
+      h("img", { src: "icon-192.png", alt: "", width: "72", height: "72", class: "verrou-logo" }),
+      h("h2", { id: "v-h", text: APP_NOM }),
+      h("p", { class: "muted", style: "margin:0", text: "Bonjour" + (PROFIL.prenom ? " " + PROFIL.prenom : "") + ". Saisissez votre code pour accéder à vos candidatures." })]);
+    out.push(entete);
+    if (verrMode === "code") {
+      var ic = h("input", { id: "v-code", type: "password", inputmode: "numeric", autocomplete: "current-password", maxlength: "12", "aria-describedby": "v-msg" });
+      var msg = h("p", { id: "v-msg", class: "petit", role: "status", style: "margin:8px 0 0" });
+      var valider = function (ev) {
+        if (ev) ev.preventDefault();
+        var att = bloqueJusqua - Date.now();
+        if (att > 0) { msg.textContent = "Trop d'essais. Réessayez dans " + Math.ceil(att / 1000) + " secondes."; return; }
+        if (!ic.value) { msg.textContent = "Saisissez votre code."; ic.focus(); return; }
+        verifierCode(ic.value).then(function (ok) {
+          if (ok) return deverrouiller();
+          essais++; ic.value = ""; ic.focus();
+          if (essais >= 5) { bloqueJusqua = Date.now() + 30000 * Math.pow(2, essais - 5); msg.textContent = "Code incorrect. Trop d'essais : attendez " + Math.round((bloqueJusqua - Date.now()) / 1000) + " secondes."; }
+          else msg.textContent = "Code incorrect. Il vous reste " + (5 - essais) + " essai(s) avant une pause.";
+          annoncer(msg.textContent);
+        });
+      };
+      out.push(h("form", { class: "carte", "aria-label": "Connexion", onsubmit: valider }, [
+        h("div", { class: "field" }, [h("label", { for: "v-code", text: "Code secret" }), ic]), msg,
+        h("button", { type: "submit", class: "primary full", style: "margin-top:12px", text: "Déverrouiller" }),
+        VERR.bio ? h("button", { type: "button", class: "full", style: "margin-top:8px", text: "Utiliser mon empreinte", onclick: function () {
+          bioVerifier().then(function (ok) { if (ok) deverrouiller(); else annoncer("Empreinte non reconnue. Utilisez votre code."); }).catch(function () { annoncer("Empreinte annulée ou indisponible. Utilisez votre code."); });
+        } }) : null,
+        h("button", { type: "button", class: "lien-discret", style: "margin-top:12px", text: "Code oublié ?", onclick: function () { verrMode = "oubli"; cvFocus = "v-rep"; rendre(); } })]));
+      if (!cvFocus) cvFocus = "v-code";
+    } else {
+      var ir = h("input", { id: "v-rep", type: "text", autocomplete: "off" });
+      var n1 = h("input", { id: "v-n1", type: "password", inputmode: "numeric", autocomplete: "new-password", maxlength: "12" });
+      var n2 = h("input", { id: "v-n2", type: "password", inputmode: "numeric", autocomplete: "new-password", maxlength: "12" });
+      var m2 = h("p", { class: "petit", role: "status", style: "margin:8px 0 0" });
+      out.push(h("form", { class: "carte", "aria-label": "Code oublié", onsubmit: function (ev) {
+        ev.preventDefault();
+        if (!codeValide(n1.value)) { m2.textContent = "Le nouveau code doit contenir de 4 à 12 chiffres."; n1.focus(); return; }
+        if (n1.value !== n2.value) { m2.textContent = "Les deux codes ne sont pas identiques."; n2.focus(); return; }
+        hacher(normReponse(ir.value), VERR.selR).then(function (hs) {
+          if (hs !== VERR.hashR) { essais++; m2.textContent = "Réponse incorrecte."; annoncer(m2.textContent); ir.focus(); return; }
+          definirCode(n1.value).then(function () { verrSauver(); annoncer("Nouveau code enregistré."); deverrouiller(); });
+        });
+      } }, [h("h2", { text: "Code oublié" }),
+        h("p", { style: "margin:0 0 8px", text: VERR.question || "Question de secours" }),
+        h("div", { class: "field" }, [h("label", { for: "v-rep", text: "Votre réponse" }), ir]),
+        h("div", { class: "field" }, [h("label", { for: "v-n1", text: "Nouveau code (4 à 12 chiffres)" }), n1]),
+        h("div", { class: "field" }, [h("label", { for: "v-n2", text: "Confirmez le nouveau code" }), n2]), m2,
+        h("button", { type: "submit", class: "primary full", style: "margin-top:12px", text: "Changer mon code" }),
+        h("button", { type: "button", class: "full", style: "margin-top:8px", text: "Retour", onclick: function () { verrMode = "code"; rendre(); } })]));
+      out.push(carte("Vous ne vous souvenez plus de la réponse ?", [
+        h("p", { class: "petit", style: "margin:0 0 12px", text: "Dernier recours : effacer toutes les données de l'application sur ce téléphone. Vous pourrez ensuite restaurer une sauvegarde." }),
+        h("button", { type: "button", class: "danger full", text: "Effacer toutes mes données", onclick: function () {
+          if (!window.confirm("Effacer définitivement toutes les données de l'application sur ce téléphone ?")) return;
+          if (!window.confirm("Dernière confirmation : vos candidatures, votre CV et vos lettres seront supprimés. Continuer ?")) return;
+          try { Object.keys(localStorage).filter(function (k) { return k.indexOf("suivi-candidatures-valerie") === 0; }).forEach(function (k) { localStorage.removeItem(k); }); } catch (x) {}
+          location.hash = "#accueil"; location.reload();
+        } })]));
+    }
+    return { titre: "Connexion", contenu: out, verrou: true };
+  }
+
+  function carteSecurite() {
+    var enfants = [];
+    var msg = h("p", { class: "petit", role: "status", style: "margin:8px 0 0" });
+    if (!VERR.actif) {
+      var c1 = h("input", { id: "s-c1", type: "password", inputmode: "numeric", autocomplete: "new-password", maxlength: "12" });
+      var c2 = h("input", { id: "s-c2", type: "password", inputmode: "numeric", autocomplete: "new-password", maxlength: "12" });
+      var q = h("select", { id: "s-q" }, QUESTIONS.map(function (t) { return h("option", { value: t, text: t }); }));
+      var r = h("input", { id: "s-r", type: "text", autocomplete: "off" });
+      enfants.push(h("p", { style: "margin:0 0 12px", text: "Protégez l'application : un écran de connexion demandera votre code à chaque ouverture." }),
+        h("div", { class: "champs deux" }, [
+          h("div", { class: "field" }, [h("label", { for: "s-c1", text: "Choisissez un code (4 à 12 chiffres)" }), c1]),
+          h("div", { class: "field" }, [h("label", { for: "s-c2", text: "Confirmez le code" }), c2]),
+          h("div", { class: "field full" }, [h("label", { for: "s-q", text: "Question de secours, en cas d'oubli" }), q]),
+          h("div", { class: "field full" }, [h("label", { for: "s-r", text: "Votre réponse" }), r])]), msg,
+        h("button", { type: "button", class: "primary full", style: "margin-top:12px", text: "Activer l'écran de connexion", onclick: function () {
+          if (!codeValide(c1.value)) { msg.textContent = "Le code doit contenir de 4 à 12 chiffres."; annoncer(msg.textContent); c1.focus(); return; }
+          if (c1.value !== c2.value) { msg.textContent = "Les deux codes ne sont pas identiques."; annoncer(msg.textContent); c2.focus(); return; }
+          if (normReponse(r.value).length < 2) { msg.textContent = "Indiquez une réponse à la question de secours."; annoncer(msg.textContent); r.focus(); return; }
+          VERR.selR = b64(alea(16)); VERR.question = q.value;
+          Promise.all([definirCode(c1.value), hacher(normReponse(r.value), VERR.selR).then(function (hs) { VERR.hashR = hs; })]).then(function () {
+            VERR.actif = true; verrSauver(); cvFocus = "sec-h"; rendre(); annoncer("Écran de connexion activé. Votre code sera demandé à la prochaine ouverture.");
+          });
+        } }));
+    } else {
+      var cA = h("input", { id: "s-ca", type: "password", inputmode: "numeric", autocomplete: "current-password", maxlength: "12" });
+      var cN = h("input", { id: "s-cn", type: "password", inputmode: "numeric", autocomplete: "new-password", maxlength: "12" });
+      var dl = h("select", { id: "s-delai" }, [[0, "Dès que je quitte l'application"], [1, "Après 1 minute"], [5, "Après 5 minutes"], [15, "Après 15 minutes"], [60, "Après 1 heure"]].map(function (x) { var o = h("option", { value: x[0], text: x[1] }); if (+VERR.delai === x[0]) o.selected = true; return o; }));
+      dl.addEventListener("change", function () { VERR.delai = +dl.value; verrSauver(); annoncer("Réglage enregistré."); });
+      var avecCode = function (f) { if (!cA.value) { msg.textContent = "Saisissez d'abord votre code actuel."; annoncer(msg.textContent); cA.focus(); return; } verifierCode(cA.value).then(function (ok) { if (!ok) { msg.textContent = "Code actuel incorrect."; annoncer(msg.textContent); cA.focus(); return; } f(); }); };
+      var bioBtn = h("button", { type: "button", class: "full", hidden: true, text: VERR.bio ? "Désactiver l'empreinte" : "Activer l'empreinte digitale", onclick: function () {
+        if (VERR.bio) { VERR.bio = ""; verrSauver(); cvFocus = "sec-h"; rendre(); annoncer("Empreinte désactivée."); return; }
+        bioEnregistrer().then(function () { cvFocus = "sec-h"; rendre(); annoncer("Empreinte activée. Vous pourrez l'utiliser sur l'écran de connexion."); }).catch(function () { annoncer("L'empreinte n'a pas pu être activée sur ce téléphone."); });
+      } });
+      bioDispo().then(function (ok) { if (ok || VERR.bio) bioBtn.hidden = false; });
+      enfants.push(h("p", { style: "margin:0 0 12px", text: "Écran de connexion activé" + (VERR.bio ? ", avec l'empreinte digitale." : ".") }),
+        h("div", { class: "field" }, [h("label", { for: "s-delai", text: "Redemander le code" }), dl]),
+        h("div", { class: "boutons", style: "margin:12px 0" }, [bioBtn]),
+        h("div", { class: "champs deux" }, [
+          h("div", { class: "field" }, [h("label", { for: "s-ca", text: "Code actuel" }), cA]),
+          h("div", { class: "field" }, [h("label", { for: "s-cn", text: "Nouveau code (pour le changer)" }), cN])]), msg,
+        h("div", { class: "boutons", style: "margin-top:12px" }, [
+          h("button", { type: "button", text: "Changer le code", onclick: function () { if (!codeValide(cN.value)) { msg.textContent = "Le nouveau code doit contenir de 4 à 12 chiffres."; annoncer(msg.textContent); cN.focus(); return; } avecCode(function () { definirCode(cN.value).then(function () { verrSauver(); cA.value = cN.value = ""; msg.textContent = "Code changé."; annoncer("Code changé."); }); }); } }),
+          h("button", { type: "button", text: "Désactiver l'écran de connexion", onclick: function () { avecCode(function () { VERR = { actif: false, sel: "", hash: "", question: "", selR: "", hashR: "", bio: "", delai: 5 }; verrSauver(); cvFocus = "sec-h"; rendre(); annoncer("Écran de connexion désactivé."); }); } })]));
+    }
+    enfants.push(h("p", { class: "muted petit", style: "margin:12px 0 0", text: "Le code protège l'accès à l'application sur ce téléphone. Il n'est envoyé nulle part. Pensez aussi à verrouiller votre téléphone." }));
+    return h("section", { class: "carte", "aria-labelledby": "sec-h" }, [h("h2", { id: "sec-h", tabindex: "-1", text: "Connexion et sécurité" })].concat(enfants));
+  }
+
+  /* ================= Mon profil ================= */
+  var IDENT = ["nom", "tel", "mail", "ville", "mobilite", "linkedin"];
+  function syncIdentite(versCV) {
+    IDENT.forEach(function (k) {
+      if (versCV) { if (PROFIL[k] != null) CV[k] = PROFIL[k]; }
+      else if (!PROFIL[k] && CV[k]) PROFIL[k] = CV[k];
+    });
+    if (!PROFIL.prenom && PROFIL.nom) PROFIL.prenom = PROFIL.nom.split(" ")[0];
+    if (!PROFIL.metier && CV.titre) PROFIL.metier = CV.titre;
+    ecrireLS(CLE_PROFIL, JSON.stringify(PROFIL)); if (versCV) cvSauver();
+  }
+  syncIdentite(false);
+  function ecranProfil() {
+    var out = [];
+    var champP = function (k, label, type, auto, aide) {
+      var el = h("input", { id: "pr-" + k, type: type || "text", autocomplete: auto || "off" }); el.value = PROFIL[k] || "";
+      el.addEventListener("change", function () { PROFIL[k] = el.value.trim(); syncIdentite(true); annoncer("Profil enregistré."); });
+      return h("div", { class: "field" }, [h("label", { for: "pr-" + k, text: label }), el, aide ? h("p", { class: "muted petit", style: "margin:4px 0 0", text: aide }) : null]);
+    };
+    out.push(h("section", { class: "carte", "aria-labelledby": "pr-h-id" }, [h("h2", { id: "pr-h-id", text: "Mes informations" }), h("div", { class: "champs deux" }, [
+      champP("prenom", "Prénom (utilisé pour vous saluer)", "text", "given-name"), champP("nom", "Nom complet", "text", "name"),
+      champP("tel", "Téléphone", "tel", "tel"), champP("mail", "E-mail", "email", "email"),
+      champP("ville", "Ville", "text", "address-level2"), champP("mobilite", "Mobilité", "text", "off", "Ex. : Île-de-France, France entière"),
+      champP("linkedin", "Profil LinkedIn", "url", "url")]),
+      h("p", { class: "muted petit", style: "margin:8px 0 0", text: "Ces informations apparaissent dans vos CV, vos lettres et la signature de vos relances." })]));
+    out.push(h("section", { class: "carte", "aria-labelledby": "pr-h-rech" }, [h("h2", { id: "pr-h-rech", text: "Ma recherche" }), h("div", { class: "champs deux" }, [
+      champP("metier", "Métier recherché", "text", "off", "Il préremplit la recherche d'offres."),
+      (function () { var el = h("input", { id: "pr-titre", type: "text" }); el.value = CV.titre || ""; el.addEventListener("change", function () { CV.titre = el.value.trim(); cvSauver(); annoncer("Titre du CV enregistré."); }); return h("div", { class: "field" }, [h("label", { for: "pr-titre", text: "Titre de mon CV" }), el]); })()])]));
+    out.push(carte("Mon CV vitrine", [h("p", { style: "margin:0 0 12px", text: cvVide() ? "Pas encore de CV vitrine. Créez-le ou importez un CV existant : l'application l'adaptera à chaque offre." : CV.experiences.length + " expérience(s) et " + CV.formations.length + " formation(s). C'est la base de vos CV adaptés et de vos lettres." }), h("a", { class: "bouton primary", href: "#cv", text: cvVide() ? "Créer mon CV vitrine" : "Voir ou modifier mon CV vitrine" })]));
+    out.push(carteSecurite());
+    return { titre: "Mon profil", onglet: "accueil", retour: true, contenu: out };
   }
 
   function ecranIntrouvable() { return { titre: "Introuvable", retour: true, onglet: "candidatures", contenu: [carte(null, [h("p", { text: "Cette candidature n'existe plus." }), h("a", { class: "bouton", href: "#candidatures", text: "Retour à la liste" })])] }; }
@@ -1676,7 +1891,10 @@
   function rendre(focusTitre) {
     arreterChrono(); if ("speechSynthesis" in window) { try { speechSynthesis.cancel(); } catch (x) {} }
     var hsh = (location.hash || "#accueil").slice(1), m, e;
-    if ((m = hsh.match(/^fiche-(.+)$/))) e = ecranFiche(m[1]);
+    if (VERROUILLE) e = ecranVerrou();
+    else if (hsh === "profil") e = ecranProfil();
+    else if (hsh === "bienvenue") e = ecranBienvenue();
+    else if ((m = hsh.match(/^fiche-(.+)$/))) e = ecranFiche(m[1]);
     else if ((m = hsh.match(/^modifier-(.+)$/))) e = ecranFormulaire(m[1]);
     else if ((m = hsh.match(/^relance-(.+)$/))) e = ecranRelance(m[1]);
     else if ((m = hsh.match(/^simulation-(.+)$/))) e = ecranSimulation(m[1]);
@@ -1696,10 +1914,11 @@
     var zone = $("ecran"); zone.innerHTML = ""; e.contenu.forEach(function (x) { if (x) zone.appendChild(x); });
     $("titre-ecran").textContent = e.titre;
     document.body.classList.toggle("impression", !!e.impression);
-    $("btn-retour").hidden = !e.retour;
+    document.body.classList.toggle("verrouille", !!e.verrou);
+    $("btn-retour").hidden = !e.retour || !!e.verrou;
     document.querySelectorAll(".tabbar a").forEach(function (a) { if (a.getAttribute("data-onglet") === e.onglet) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
     majCompteur();
-    if (cvFocus && $(cvFocus)) { var cf = $(cvFocus); cvFocus = null; cf.focus(); if (cf.scrollIntoView) cf.scrollIntoView({ block: "center" }); }
+    if (cvFocus && $(cvFocus)) { var cf = $(cvFocus); cvFocus = null; if (e.verrou) { cf.focus({ preventScroll: true }); window.scrollTo(0, 0); } else { cf.focus(); if (cf.scrollIntoView) cf.scrollIntoView({ block: "center" }); } }
     else if (focusTitre) {
       window.scrollTo(0, 0);
       if (e.focus && $(e.focus)) { var f = $(e.focus); f.focus(); if (f.tagName === "TEXTAREA") { try { f.setSelectionRange(0, 0); } catch (x) {} f.scrollTop = 0; } } else $("titre-ecran").focus();
@@ -1713,6 +1932,6 @@
   if ("serviceWorker" in navigator && location.protocol !== "file:") { navigator.serviceWorker.register("sw.js").catch(function () {}); }
   rendre(false);
   verifierNotif(false);
-  (function () { var n = liste.filter(relanceDue).length; if (n) annoncer(n > 1 ? n + " relances sont à faire aujourd'hui." : "Une relance est à faire aujourd'hui."); })();
+  (function () { var n = VERROUILLE ? 0 : liste.filter(relanceDue).length; if (n) annoncer(n > 1 ? n + " relances sont à faire aujourd'hui." : "Une relance est à faire aujourd'hui."); })();
   if (!stockageOk) annoncer("Ce navigateur bloque l'enregistrement. Faites une sauvegarde depuis Réglages.");
 })();

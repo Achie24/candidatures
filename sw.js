@@ -1,11 +1,11 @@
 /* Mode hors ligne : l'application se charge même sans connexion. */
-var CACHE = "mes-candidatures-v7";
+var CACHE = "mes-candidatures-v10";
 var FICHIERS = ["./", "./index.html", "./app.js", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./icon-maskable-512.png", "./lib-docx.js"];
-self.addEventListener("install", function (e) { e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(FICHIERS); }).then(function () { return self.skipWaiting(); })); });
+self.addEventListener("install", function (e) { e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(FICHIERS.map(function (f) { return new Request(f, { cache: "reload" }); })); }).then(function () { return self.skipWaiting(); })); });
 self.addEventListener("activate", function (e) { e.waitUntil(caches.keys().then(function (ks) { return Promise.all(ks.filter(function (k) { return k !== CACHE; }).map(function (k) { return caches.delete(k); })); }).then(function () { return self.clients.claim(); })); });
 self.addEventListener("fetch", function (e) {
   if (e.request.method !== "GET" || new URL(e.request.url).origin !== self.location.origin) return;
-  e.respondWith(fetch(e.request).then(function (r) { var copie = r.clone(); caches.open(CACHE).then(function (c) { c.put(e.request, copie); }); return r; }).catch(function () { return caches.match(e.request).then(function (r) { return r || caches.match("./index.html"); }); }));
+  e.respondWith(fetch(e.request, { cache: "no-cache" }).then(function (r) { var copie = r.clone(); caches.open(CACHE).then(function (c) { c.put(e.request, copie); }); return r; }).catch(function () { return caches.match(e.request).then(function (r) { return r || caches.match("./index.html"); }); }));
 });
 self.addEventListener("notificationclick", function (e) {
   e.notification.close();
