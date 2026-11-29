@@ -744,6 +744,8 @@
     return texte.replace(re, "**$1**");
   }
   function lignes(t) { return (t || "").split(/\r?\n/).map(function (l) { return l.replace(/^[\s•●▪◦*·\-–]+/, "").trim(); }).filter(Boolean); }
+  // Missions : une ligne qui commence par une minuscule continue la mission précédente (coupure venue d'un import Word ou PDF)
+  function missions(t) { var out = []; (t || "").split(/\r?\n/).forEach(function (l) { var puce = /^[\s•●▪◦*·\-–]+/.test(l); l = l.replace(/^[\s•●▪◦*·\-–]+/, "").trim(); if (!l) return; if (out.length && !puce && /^[a-zà-ÿ(]/.test(l) && !/[.;!?:]$/.test(out[out.length - 1])) out[out.length - 1] += " " + l; else out.push(l); }); return out; }
   function cvTexteComplet() {
     var p = [CV.titre, CV.profil, CV.competences, CV.qualites, CV.langues];
     CV.experiences.forEach(function (e) { p.push(e.poste, e.entreprise, e.missions); });
@@ -752,7 +754,7 @@
   }
   function cvEnTexte() {
     var o = [CV.nom, CV.titre, [CV.ville, CV.mobilite ? "Mobilité : " + CV.mobilite : "", CV.tel, CV.mail, CV.linkedin].filter(Boolean).join(" | "), "", "PROFIL", CV.profil, "", "EXPÉRIENCES PROFESSIONNELLES"];
-    CV.experiences.forEach(function (e) { o.push(e.poste + " – " + e.entreprise + (e.lieu ? ", " + e.lieu : "") + " (" + [e.debut, e.fin].filter(Boolean).join(" – ") + ")"); lignes(e.missions).forEach(function (m) { o.push("- " + m); }); });
+    CV.experiences.forEach(function (e) { o.push(e.poste + " – " + e.entreprise + (e.lieu ? ", " + e.lieu : "") + " (" + [e.debut, e.fin].filter(Boolean).join(" – ") + ")"); missions(e.missions).forEach(function (m) { o.push("- " + m); }); });
     o.push("", "FORMATION"); CV.formations.forEach(function (f) { o.push(f.diplome + " – " + f.ecole + " (" + [f.debut, f.fin].filter(Boolean).join(" – ") + ")" + (f.detail ? " : " + f.detail : "")); });
     o.push("", "COMPÉTENCES"); lignes(CV.competences).forEach(function (l) { o.push("- " + l); });
     if (CV.qualites) o.push("Qualités : " + lignes(CV.qualites).join(", "));
@@ -767,7 +769,7 @@
     var presents = offreKW.filter(function (k) { return trouveKW(k, cvN); }), manquants = offreKW.filter(function (k) { return !trouveKW(k, cvN); });
     var total = offreKW.reduce(function (s, k) { return s + k[1]; }, 0), ok = presents.reduce(function (s, k) { return s + k[1]; }, 0);
     var exps = CV.experiences.map(function (e, i) {
-      var ms = lignes(e.missions).map(function (m, j) { var n = nrm(m); return { t: m, j: j, s: presents.reduce(function (s, k) { return s + (trouveKW(k, n) ? k[1] : 0); }, 0) }; });
+      var ms = missions(e.missions).map(function (m, j) { var n = nrm(m); return { t: m, j: j, s: presents.reduce(function (s, k) { return s + (trouveKW(k, n) ? k[1] : 0); }, 0) }; });
       var cap = i === 0 ? 6 : i < 3 ? 3 : 2;
       var choisies = ms.slice().sort(function (a, b) { return b.s - a.s || a.j - b.j; }).slice(0, cap);
       return { poste: e.poste, entreprise: e.entreprise, lieu: e.lieu, debut: e.debut, fin: e.fin, puces: choisies.map(function (m) { return marquer(m.t, presents); }), notes: choisies.map(function (m) { return m.s; }), score: choisies.reduce(function (s, m) { return s + m.s; }, 0) };
@@ -882,7 +884,7 @@
     var mail = tout.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i); if (mail) d.mail = mail[0];
     var tel = tout.match(/(\+33\s?[1-9](?:[\s.]?\d{2}){4}|0[1-9](?:[\s.]?\d{2}){4})/); if (tel) d.tel = tel[1];
     var li = tout.match(/linkedin\.com\/in\/[A-Za-z0-9\-_%]+/i); if (li) d.linkedin = li[0];
-    var mob = tout.match(/mobilit[ée]\s*:\s*([^|\n]+)/i); if (mob) d.mobilite = mob[1].trim();
+    var mob = tout.match(/mobilit[ée][ \t]*:[ \t]*([^|\n]+)/i); if (mob && !/^[+\d\s().-]{8,}$/.test(mob[1].trim()) && mob[1].indexOf("@") < 0) d.mobilite = mob[1].trim();
     var sec = "debut", cur = null, curF = null, entete = [];
     ls.forEach(function (brut) {
       var l = brut.trim(), s = sectionDe(l);
@@ -940,22 +942,26 @@
   /* ---------- Export Word ---------- */
   function slug(t) { return (t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\([^)]*\)/g, "").replace(/[^A-Za-z0-9]+/g, "_").replace(/^_|_$/g, ""); }
   function telechargerBlob(nom, blob) { var url = URL.createObjectURL(blob); var a = document.createElement("a"); a.href = url; a.download = nom; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(url); }, 4000); }
+  // Nettoie un texte pour Word : caractères invisibles interdits, espaces en trop
+  function propre(t) { return String(t || "").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, " ").replace(/[ \t\u00a0]{2,}/g, " ").replace(/ +([.,;)])/g, "$1"); }
+  function adVitrine() { var ad = adapter({ poste: CV.titre, offre: "" }); ad.profil = CV.profil; ad.motsCles = ""; ad.experiences = CV.experiences.map(function (e) { return { poste: e.poste, entreprise: e.entreprise, lieu: e.lieu, debut: e.debut, fin: e.fin, puces: missions(e.missions) }; }); return ad; }
   function docxCV(ad, nomFichier) {
     return chargerScript("lib-docx.js").then(function () {
       var D = window.docx, BLEU = "1F3864";
-      var rich = function (t, size) { return (t || "").split("**").map(function (x, i) { return new D.TextRun({ text: x, size: size || 20, bold: i % 2 === 1 }); }); };
+      var rich = function (t, size) { return propre(t).split("**").map(function (x, i) { return new D.TextRun({ text: x, size: size || 20, bold: i % 2 === 1 }); }); };
       var section = function (t) { return new D.Paragraph({ spacing: { before: 150, after: 60 }, border: { bottom: { style: D.BorderStyle.SINGLE, size: 6, color: BLEU, space: 2 } }, children: [new D.TextRun({ text: t, bold: true, size: 22, color: BLEU })] }); };
-      var job = function (titre, droite) { return new D.Paragraph({ spacing: { before: 90, after: 0 }, tabStops: [{ type: D.TabStopType.RIGHT, position: 10546 }], children: [new D.TextRun({ text: titre, bold: true, size: 21 }), new D.TextRun({ text: "\t" + droite, size: 20, color: "444444" })] }); };
-      var sub = function (t) { return new D.Paragraph({ spacing: { after: 40 }, children: [new D.TextRun({ text: t, italics: true, size: 20, color: "444444" })] }); };
-      var puce = function (t, tete) { return new D.Paragraph({ numbering: { reference: "b", level: 0 }, spacing: { after: 20 }, children: (tete ? [new D.TextRun({ text: tete, bold: true, size: 20, color: BLEU })] : []).concat(rich(t)) }); };
+      var job = function (titre, droite) { return new D.Paragraph({ spacing: { before: 90, after: 0 }, tabStops: [{ type: D.TabStopType.RIGHT, position: 10546 }], children: [new D.TextRun({ text: propre(titre), bold: true, size: 21 }), new D.TextRun({ children: [new D.Tab(), propre(droite)], size: 20, color: "444444" })] }); };
+      var sub = function (t) { return new D.Paragraph({ spacing: { after: 40 }, children: [new D.TextRun({ text: propre(t), italics: true, size: 20, color: "444444" })] }); };
+      // Puces écrites à la main (sans liste numérotée Word) : compatibles avec toutes les visionneuses du téléphone
+      var puce = function (t, tete) { return new D.Paragraph({ indent: { left: 340, hanging: 220 }, spacing: { after: 20 }, children: [new D.TextRun({ text: "•\u00a0\u00a0", size: 20 })].concat(tete ? [new D.TextRun({ text: tete, bold: true, size: 20, color: BLEU })] : []).concat(rich(t)) }); };
       var centre = function (enfants, apres) { return new D.Paragraph({ alignment: D.AlignmentType.CENTER, spacing: { after: apres || 0 }, children: enfants }); };
       var ch = [];
-      ch.push(centre([new D.TextRun({ text: CV.nom, bold: true, size: 32, color: BLEU })], 20));
-      ch.push(centre([new D.TextRun({ text: ad.titre, bold: true, size: 24 })], 20));
-      if (ad.motsCles) ch.push(centre([new D.TextRun({ text: ad.motsCles, size: 20, color: BLEU })], 40));
+      ch.push(centre([new D.TextRun({ text: propre(CV.nom), bold: true, size: 32, color: BLEU })], 20));
+      ch.push(centre([new D.TextRun({ text: propre(ad.titre), bold: true, size: 24 })], 20));
+      if (ad.motsCles) ch.push(centre([new D.TextRun({ text: propre(ad.motsCles), size: 20, color: BLEU })], 40));
       var l1 = [CV.ville, CV.mobilite ? "Mobilité : " + CV.mobilite : ""].filter(Boolean).join("  |  "), l2 = [CV.tel, CV.mail].filter(Boolean).join("  |  ");
-      if (l1) ch.push(centre([new D.TextRun({ text: l1, size: 19 })]));
-      var c2 = [new D.TextRun({ text: l2 + (CV.linkedin ? "  |  " : ""), size: 19 })];
+      if (l1) ch.push(centre([new D.TextRun({ text: propre(l1), size: 19 })]));
+      var c2 = [new D.TextRun({ text: propre(l2) + (CV.linkedin ? "  |  " : ""), size: 19 })];
       if (CV.linkedin) c2.push(new D.ExternalHyperlink({ link: /^https?:/.test(CV.linkedin) ? CV.linkedin : "https://www." + CV.linkedin.replace(/^www\./, ""), children: [new D.TextRun({ text: CV.linkedin.replace(/^https?:\/\/(www\.)?/, ""), size: 19, color: "0563C1", underline: {} })] }));
       ch.push(centre(c2));
       if (ad.profil) { ch.push(section("Profil")); ch.push(new D.Paragraph({ spacing: { after: 40 }, alignment: D.AlignmentType.JUSTIFIED, children: rich(ad.profil) })); }
@@ -965,7 +971,6 @@
       if (comps.length || ad.qualites) { ch.push(section("Compétences")); comps.forEach(function (c) { ch.push(puce(c.texte, c.cat ? c.cat + " : " : "")); }); if (ad.qualites) ch.push(puce(ad.qualites, "Qualités : ")); }
       if (CV.langues) { ch.push(section("Langues")); ch.push(puce(lignes(CV.langues).join("  |  "))); }
       var doc = new D.Document({ creator: CV.nom, title: "CV - " + ad.titre, styles: { default: { document: { run: { font: "Calibri", size: 20 } } } },
-        numbering: { config: [{ reference: "b", levels: [{ level: 0, format: D.LevelFormat.BULLET, text: "•", alignment: D.AlignmentType.LEFT, style: { paragraph: { indent: { left: 340, hanging: 220 } } } }] }] },
         sections: [{ properties: { page: { size: { width: 11906, height: 16838 }, margin: { top: 560, bottom: 500, left: 680, right: 680 } } }, children: ch }] });
       return D.Packer.toBlob(doc).then(function (b) { telechargerBlob(nomFichier, b); });
     });
@@ -992,6 +997,98 @@
     });
   }
 
+  /* ---------- PDF direct (même mise en page que le Word) ---------- */
+  function pdfMoteur(margeG, margeD, margeH, margeB) {
+    var J = window.jspdf.jsPDF, doc = new J({ unit: "mm", format: "a4" });
+    var W = 210, H = 297, y = margeH, larg = W - margeG - margeD, PT = 0.3528;
+    var BLEU = [31, 56, 100], GRIS = [68, 68, 68], NOIR = [0, 0, 0];
+    var police = function (gras, ital, taille, coul) { doc.setFont("helvetica", gras && ital ? "bolditalic" : gras ? "bold" : ital ? "italic" : "normal"); doc.setFontSize(taille); doc.setTextColor.apply(doc, coul || NOIR); };
+    var saut = function (hh) { if (y + hh > H - margeB) { doc.addPage(); y = margeH; } };
+    // Texte riche (**gras**) avec retour à la ligne automatique
+    var riche = function (t, o) {
+      o = o || {}; var taille = o.taille || 10, x0 = margeG + (o.retrait || 0), lmax = larg - (o.retrait || 0), ht = taille * PT * 1.28;
+      var mots = []; propre(t).split("**").forEach(function (seg, i) { seg.split(/(\s+)/).forEach(function (m) { if (m) mots.push({ t: m, g: i % 2 === 1 || !!o.gras }); }); });
+      if (o.tete) mots.unshift({ t: o.tete, g: true, c: BLEU });
+      var lignesP = [], cur = [], w = 0;
+      mots.forEach(function (m) {
+        police(m.g, o.ital, taille); var mw = doc.getTextWidth(m.t);
+        if (/^\s+$/.test(m.t)) { if (cur.length) { cur.push({ t: " ", g: m.g, w: doc.getTextWidth(" ") }); w += doc.getTextWidth(" "); } return; }
+        if (w + mw > lmax && cur.length) { while (cur.length && cur[cur.length - 1].t === " ") { w -= cur.pop().w; } lignesP.push(cur); cur = []; w = 0; }
+        cur.push({ t: m.t, g: m.g, c: m.c, w: mw }); w += mw;
+      });
+      if (cur.length) lignesP.push(cur);
+      lignesP.forEach(function (l, i) {
+        saut(ht); var x = x0;
+        if (o.puce && i === 0) { police(false, false, taille); doc.text("•", margeG + (o.retrait || 0) - 3.4, y + taille * PT); }
+        l.forEach(function (m) { police(m.g, o.ital, taille, m.c || o.coul); doc.text(m.t, x, y + taille * PT); x += m.w; });
+        y += ht;
+      });
+      y += o.apres || 0;
+    };
+    var centre = function (t, taille, gras, coul, apres, lien) {
+      police(gras, false, taille, coul); var hh = taille * PT * 1.3; saut(hh);
+      doc.splitTextToSize(propre(t), larg).forEach(function (l) { doc.text(l, W / 2, y + taille * PT, { align: "center" }); y += hh; });
+      y += apres || 0;
+    };
+    var section = function (t) { saut(12); y += 2.6; police(true, false, 11, BLEU); doc.text(t, margeG, y + 11 * PT); y += 11 * PT * 1.25; doc.setDrawColor.apply(doc, BLEU); doc.setLineWidth(0.3); doc.line(margeG, y, W - margeD, y); y += 1.6; };
+    var job = function (titre, droite) {
+      saut(10); y += 1.6; police(false, false, 10, GRIS); var wd = droite ? doc.getTextWidth(propre(droite)) : 0;
+      if (droite) doc.text(propre(droite), W - margeD, y + 10.5 * PT, { align: "right" });
+      police(true, false, 10.5); var ls = doc.splitTextToSize(propre(titre), larg - wd - 4);
+      ls.forEach(function (l) { doc.text(l, margeG, y + 10.5 * PT); y += 10.5 * PT * 1.25; });
+    };
+    var sous = function (t) { riche(t, { taille: 10, ital: true, coul: GRIS, apres: 0.6 }); };
+    var puce = function (t, tete) { riche(t, { taille: 10, retrait: 5, puce: true, tete: tete, apres: 0.4 }); };
+    return { doc: doc, police: police, saut: saut, riche: riche, centre: centre, section: section, job: job, sous: sous, puce: puce, W: W, larg: larg, BLEU: BLEU, PT: PT,
+      get y() { return y; }, set y(v) { y = v; } };
+  }
+  function pdfEnregistrer(doc, nomFichier, titre) {
+    doc.setProperties({ title: titre, author: CV.nom || "", creator: APP_NOM });
+    telechargerBlob(nomFichier, doc.output("blob"));
+  }
+  function pdfCV(ad, nomFichier) {
+    return chargerScript("lib-pdfgen.js").then(function () {
+      var P = pdfMoteur(12, 12, 10, 10), doc = P.doc;
+      P.centre(CV.nom || "", 16, true, P.BLEU, 0.6);
+      P.centre(ad.titre || "", 12, true, null, 0.4);
+      if (ad.motsCles) P.centre(ad.motsCles, 10, false, P.BLEU, 0.6);
+      var l1 = [CV.ville, CV.mobilite ? "Mobilité : " + CV.mobilite : ""].filter(Boolean).join("  |  "), l2 = [CV.tel, CV.mail].filter(Boolean).join("  |  ");
+      if (l1) P.centre(l1, 9.5);
+      if (l2 || CV.linkedin) {
+        var lk = CV.linkedin ? CV.linkedin.replace(/^https?:\/\/(www\.)?/, "") : "", sep = l2 && lk ? "  |  " : "";
+        P.police(false, false, 9.5); var w1 = doc.getTextWidth(propre(l2) + sep), w2 = doc.getTextWidth(lk), x = (P.W - w1 - w2) / 2, yy = P.y + 9.5 * P.PT;
+        doc.text(propre(l2) + sep, x, yy);
+        if (lk) { doc.setTextColor(5, 99, 193); doc.textWithLink(lk, x + w1, yy, { url: /^https?:/.test(CV.linkedin) ? CV.linkedin : "https://www." + CV.linkedin.replace(/^www\./, "") }); }
+        P.y += 9.5 * P.PT * 1.3;
+      }
+      if (ad.profil) { P.section("Profil"); P.riche(ad.profil, { taille: 10, apres: 0.6 }); }
+      if (ad.experiences.length) { P.section("Expériences professionnelles"); ad.experiences.forEach(function (e) { P.job(e.poste, [e.debut, e.fin].filter(Boolean).join(" – ")); if (e.entreprise || e.lieu) P.sous([e.entreprise, e.lieu].filter(Boolean).join(", ")); e.puces.forEach(function (p) { P.puce(p); }); }); }
+      if (CV.formations.length) { P.section("Formation"); CV.formations.forEach(function (f) { P.job([f.diplome, f.ecole].filter(Boolean).join(" – "), [f.debut, f.fin].filter(Boolean).join(" – ")); if (f.detail) P.sous(f.detail); }); }
+      var comps = ad.competences.slice(); if (ad.ajoutes.length) comps.push({ cat: "Autres", texte: ad.ajoutes.map(function (x) { return "**" + x + "**"; }).join(", ") });
+      if (comps.length || ad.qualites) { P.section("Compétences"); comps.forEach(function (c) { P.puce(c.texte, c.cat ? c.cat + " : " : ""); }); if (ad.qualites) P.puce(ad.qualites, "Qualités : "); }
+      if (CV.langues) { P.section("Langues"); P.puce(lignes(CV.langues).join("  |  ")); }
+      pdfEnregistrer(doc, nomFichier, "CV - " + (ad.titre || ""));
+    });
+  }
+  function pdfLettre(texte, c, nomFichier) {
+    return chargerScript("lib-pdfgen.js").then(function () {
+      var P = pdfMoteur(22, 22, 20, 20), doc = P.doc, T = 11, HT = T * P.PT * 1.35, xD = P.W - 22;
+      var ligne = function (t, o) { o = o || {}; P.police(!!o.gras, false, T, o.coul); P.saut(HT); doc.text(propre(t), o.droite ? xD : 22, P.y + T * P.PT, o.droite ? { align: "right" } : undefined); P.y += HT; };
+      ligne(CV.nom || "", { gras: true, coul: P.BLEU });
+      [[CV.ville, CV.mobilite ? "Mobilité : " + CV.mobilite : ""].filter(Boolean).join("  |  "), CV.tel, CV.mail].filter(Boolean).forEach(function (t) { ligne(t); });
+      P.y += 8; ligne((c.entreprise || "").replace(/\(.*?\)/g, "").trim(), { droite: true, gras: true });
+      P.y += 8; ligne((CV.ville ? CV.ville.replace(/\s*\(\d+\)/, "") + ", le " : "Le ") + new Date().toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }), { droite: true });
+      P.y += 8; P.riche("Candidature au poste de " + titrePoste(c).charAt(0).toLowerCase() + titrePoste(c).slice(1), { taille: T, tete: "Objet : ", apres: 6 });
+      var ps = texte.split(/\n\s*\n/).map(function (x) { return x.trim(); }).filter(Boolean);
+      ps.forEach(function (p, i) {
+        if (i === ps.length - 1 && p === CV.nom) { P.y += 4; ligne(p, { droite: true, gras: true }); return; }
+        P.police(false, false, T); var ls = doc.splitTextToSize(propre(p.replace(/\*\*/g, "")), P.larg);
+        ls.forEach(function (l, k) { P.saut(HT); doc.text(l, 22, P.y + T * P.PT, k < ls.length - 1 ? { align: "justify", maxWidth: P.larg } : undefined); P.y += HT; });
+        P.y += 3.5;
+      });
+      pdfEnregistrer(doc, nomFichier, "Lettre de motivation");
+    });
+  }
   /* ---------- Rendu HTML d'un CV adapté ---------- */
   function richHTML(t) { return (t || "").split("**").map(function (x, i) { return i % 2 ? h("strong", { text: x }) : document.createTextNode(x); }); }
   function apercuCV(ad) {
@@ -1026,8 +1123,11 @@
       h("p", { class: "petit", style: "margin:0 0 12px", text: "Le CV vitrine rassemble toute votre expérience réelle. Pour chaque offre, l'application en tire un CV adapté et une lettre de motivation. Écrivez une mission par ligne : l'application choisira les plus utiles pour chaque offre." }),
       h("div", { class: "field" }, [h("label", { for: "cv-import", text: "Importer un CV existant (Word, PDF ou fichier CV vitrine)" }), imp]),
       h("div", { class: "boutons", style: "margin-top:12px" }, [
-        !cvVide() ? h("button", { type: "button", class: "full", text: "Télécharger mon CV vitrine en Word", onclick: function () { var ad = adapter({ poste: CV.titre, offre: "" }); ad.profil = CV.profil; ad.motsCles = ""; ad.experiences = CV.experiences.map(function (e) { return { poste: e.poste, entreprise: e.entreprise, lieu: e.lieu, debut: e.debut, fin: e.fin, puces: lignes(e.missions) }; }); docxCV(ad, "CV_vitrine_" + slug(CV.nom) + ".docx").then(function () { annoncer("CV vitrine téléchargé."); }).catch(function (e) { annoncer(e.message); }); } }) : null,
-        !cvVide() ? h("button", { type: "button", class: "full", text: "Sauvegarder le CV vitrine (fichier .json)", onclick: function () { telecharger("cv-vitrine-" + slug(CV.nom).toLowerCase() + ".json", JSON.stringify({ cv: CV }, null, 2), "application/json"); annoncer("CV vitrine sauvegardé dans Téléchargements."); } }) : null
+        !cvVide() ? h("button", { type: "button", class: "full", text: "Télécharger mon CV vitrine en Word", onclick: function () { docxCV(adVitrine(), "CV_vitrine_" + slug(CV.nom) + ".docx").then(function () { annoncer("CV vitrine téléchargé."); }).catch(function (e) { annoncer(e.message); }); } }) : null,
+        !cvVide() ? h("button", { type: "button", class: "full", text: "Télécharger mon CV vitrine en PDF", onclick: function () { pdfCV(adVitrine(), "CV_vitrine_" + slug(CV.nom) + ".pdf").then(function () { annoncer("CV vitrine téléchargé en PDF."); }).catch(function (e) { annoncer(e.message); }); } }) : null,
+        !cvVide() ? h("details", { class: "avance" }, [h("summary", { text: "Copie de sécurité (option avancée)" }),
+          h("p", { class: "muted petit", text: "Ce fichier .json ne s'ouvre pas comme un CV : il sert seulement à remettre votre CV vitrine dans Ferval, par exemple sur un nouveau téléphone. Pour lire ou envoyer votre CV, utilisez le bouton Word ci-dessus." }),
+          h("button", { type: "button", class: "full", text: "Télécharger la copie de sécurité (.json)", onclick: function () { telecharger("cv-vitrine-" + slug(CV.nom).toLowerCase() + ".json", JSON.stringify({ cv: CV }, null, 2), "application/json"); annoncer("Copie de sécurité enregistrée dans Téléchargements."); } })]) : null
       ])
     ]));
     var champ = function (obj, k, label, opts) {
@@ -1111,7 +1211,7 @@
       h("div", { class: "champs" }, [ch("titre", "Titre du CV"), ch("motsCles", "Ligne de mots-clés sous le titre"), ch("profil", "Profil", true)]),
       h("div", { class: "boutons", style: "margin:12px 0" }, [
         h("button", { type: "button", class: "primary", text: "Télécharger le CV en Word", onclick: function () { annoncer("Préparation du fichier Word."); docxCV(ad, nomCV).then(function () { journal(c, "CV adapté téléchargé (Word)"); enregistrer(); annoncer("CV téléchargé dans le dossier Téléchargements."); }).catch(function (e) { annoncer(e.message); }); } }),
-        h("a", { class: "bouton", href: "#imprimer-cv-" + c.id, text: "Version PDF" })]),
+        h("button", { type: "button", class: "primary", text: "Télécharger le CV en PDF", onclick: function () { pdfCV(ad, nomCV.replace(/\.docx$/, ".pdf")).then(function () { journal(c, "CV adapté téléchargé (PDF)"); enregistrer(); annoncer("CV PDF téléchargé dans le dossier Téléchargements."); }).catch(function (e) { annoncer(e.message); }); } })]),
       h("details", null, [h("summary", { text: "Lire l'aperçu du CV adapté" }), apercuCV(ad)])]));
 
     var pq = h("textarea", { id: "ad-pourquoi", rows: 3, "aria-describedby": "pq-aide" }); pq.value = ad.pourquoi || "";
@@ -1127,7 +1227,7 @@
       h("div", { class: "field" }, [h("label", { for: "ad-lettre", text: "Texte de la lettre (modifiable)" }), lt]),
       ad.lettre ? h("div", { class: "boutons", style: "margin-top:12px" }, [
         h("button", { type: "button", class: "primary", text: "Télécharger la lettre en Word", onclick: function () { ad.lettre = lt.value; sauver(); docxLettre(ad.lettre, c, "Lettre_" + slug(CV.nom) + "_" + slug(c.entreprise) + ".docx").then(function () { journal(c, "Lettre de motivation téléchargée (Word)"); enregistrer(); annoncer("Lettre téléchargée dans le dossier Téléchargements."); }).catch(function (e) { annoncer(e.message); }); } }),
-        h("a", { class: "bouton", href: "#imprimer-lettre-" + c.id, text: "Version PDF" }),
+        h("button", { type: "button", class: "primary", text: "Télécharger la lettre en PDF", onclick: function () { ad.lettre = lt.value; sauver(); pdfLettre(ad.lettre, c, "Lettre_" + slug(CV.nom) + "_" + slug(c.entreprise) + ".pdf").then(function () { journal(c, "Lettre de motivation téléchargée (PDF)"); enregistrer(); annoncer("Lettre PDF téléchargée dans le dossier Téléchargements."); }).catch(function (e) { annoncer(e.message); }); } }),
         h("button", { type: "button", text: "Copier la lettre", onclick: function () { copierTexte(lt.value, "Lettre copiée."); } })]) : null]));
 
     out.push(h("section", { class: "carte", "aria-labelledby": "ad-h-claude" }, [h("h2", { id: "ad-h-claude", text: "5. Pour une offre importante : Claude" }),
