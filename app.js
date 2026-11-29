@@ -1451,7 +1451,7 @@
     var imp = h("input", { id: "intro-import", type: "file", accept: "application/json,.json", class: "sr-only" });
     imp.addEventListener("change", function (e) { importer(e); setTimeout(function () { location.hash = "#inscription"; }, 400); });
     return { titre: "Bienvenue", plein: true, retour: !!apercu, contenu: [h("div", { class: "intro" }, [
-      h("p", { class: "intro-marque" }, [illu("logo", "petit"), h("span", null, [h("strong", { text: APP_NOM }), h("small", { text: "Cherchez • Préparez • Réussissez" })])]),
+      h("div", { class: "logo-complet" }, [h("img", { src: "logo-ferval.png", alt: APP_NOM + " – Apply, Track, Succeed", width: "1000", height: "350" })]),
       h("h2", { class: "intro-titre", text: "Donnez un nouvel élan à votre carrière" }),
       h("p", { class: "intro-texte", text: "Trouvez des offres, suivez vos candidatures, adaptez votre CV à chaque annonce et préparez vos entretiens." }),
       illu("bureau", "grand"),
@@ -1515,7 +1515,7 @@
     };
     if (!cvFocus) cvFocus = VERR.mail && !im.value ? "v-mail" : "v-code";
     return { titre: "Connexion", plein: true, verrou: true, contenu: [h("form", { class: "auth", onsubmit: valider, novalidate: true }, [
-      illu("cible", "moyen"), h("h2", { class: "auth-titre", text: "Connexion" }), h("p", { class: "auth-sous", text: "Accédez à votre espace personnel" + (PROFIL.prenom ? ", " + PROFIL.prenom : "") + "." }),
+      h("div", { class: "logo-complet" }, [h("img", { src: "logo-ferval.png", alt: APP_NOM, width: "1000", height: "350" })]), h("h2", { class: "auth-titre", text: "Connexion" }), h("p", { class: "auth-sous", text: "Accédez à votre espace personnel" + (PROFIL.prenom ? ", " + PROFIL.prenom : "") + "." }),
       h("div", { class: "champs" }, [VERR.mail ? h("div", { class: "field" }, [h("label", { for: "v-mail", text: "Adresse e-mail" }), im]) : null, champ]),
       h("p", { class: "auth-droite" }, [h("button", { type: "button", class: "lien-texte", text: "Mot de passe oublié ?", onclick: function () { verrMode = "oubli"; cvFocus = "v-rep"; rendre(); } })]),
       h("label", { class: "check", for: "v-reste" }, [reste, "Rester connectée sur ce téléphone"]),
