@@ -1297,7 +1297,7 @@
       h("p", { class: "muted petit", style: "text-align:center;margin:8px 0" }, [h("a", { href: "#confidentialite", text: "Confidentialité et mentions légales" })])] };
   }
 
-  var EDITEUR = { nom: "Valérie Joël Achie Boubouok", contact: "ferval.contact@gmail.com" };
+  var EDITEUR = { nom: "Ferval", contact: "ferval.contact@gmail.com" };
   var APP_VERSION = "1.3";
   function lienAvis() {
     var ua = navigator.userAgent || "", mod = ((ua.match(/Android [\d.]+; ([^;)]+)/) || [])[1] || "").replace(/\s*Build\/.*$/, "");
