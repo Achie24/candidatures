@@ -1297,13 +1297,20 @@
       h("p", { class: "muted petit", style: "text-align:center;margin:8px 0" }, [h("a", { href: "#confidentialite", text: "Confidentialité et mentions légales" })])] };
   }
 
-  var EDITEUR = { nom: "[Nom de l'éditrice ou de la structure]", contact: "[adresse e-mail de contact]" };
+  var EDITEUR = { nom: "Valérie Joël Achie Boubouok", contact: "ferval.contact@gmail.com" };
+  var APP_VERSION = "1.3";
+  function lienAvis() {
+    var ua = navigator.userAgent || "", mod = ((ua.match(/Android [\d.]+; ([^;)]+)/) || [])[1] || "").replace(/\s*Build\/.*$/, "");
+    var tel = /Android/.test(ua) ? "Android" + (mod && mod !== "K" ? " (" + mod + ")" : "") : /iPhone|iPad/.test(ua) ? "iPhone / iPad" : "ordinateur";
+    var corps = "Bonjour,\n\nCe que j'aime dans " + APP_NOM + " :\n\n\nCe qui ne marche pas ou me gêne :\n\n\nMon idée pour l'améliorer :\n\n\n---\nVersion de l'application : " + APP_VERSION + "\nAppareil : " + tel + "\n(Ces deux lignes nous aident à comprendre un éventuel problème.)";
+    return "mailto:" + EDITEUR.contact + "?subject=" + encodeURIComponent("Mon avis sur " + APP_NOM) + "&body=" + encodeURIComponent(corps);
+  }
   function ecranConfidentialite() {
     var p = function (t) { return h("p", { style: "margin:0 0 10px", text: t }); };
     return { titre: "Confidentialité", retour: true, onglet: "profil", contenu: [
       carte("Vos données restent chez vous", [p("Toutes vos informations (candidatures, CV, lettres, notes, simulations d'entretien) sont enregistrées uniquement sur votre appareil. Elles ne sont envoyées à aucun serveur de l'application : nous ne pouvons ni les lire, ni les vendre, ni les partager."), p("L'application ne contient ni publicité, ni outil de mesure d'audience, ni traceur."), p("Si vous désinstallez l'application ou effacez les données du navigateur, vos informations sont supprimées. Pensez à faire des sauvegardes depuis les Réglages.")]),
       carte("Services extérieurs", [p("Les boutons de recherche d'offres ouvrent des sites extérieurs (France Travail, Indeed, HelloWork, APEC, Welcome to the Jungle, LinkedIn, Google). Leur utilisation est soumise à leurs propres conditions et politiques de confidentialité."), p("Le bouton « Ouvrir Claude » ouvre le service d'Anthropic : seul le texte que vous choisissez d'y coller lui est transmis."), p("La connexion à Gmail est une option avancée, désactivée par défaut. Si vous l'activez, la lecture de vos e-mails se fait directement entre votre appareil et Google, en lecture seule.")]),
-      carte("Vos droits", [p("Vous pouvez à tout moment exporter vos données (Réglages, Sauvegarder) ou les supprimer définitivement (Profil, Supprimer mon compte)."), p("Éditeur : " + EDITEUR.nom + ". Contact : " + EDITEUR.contact + "."), p("Vous pouvez aussi adresser une réclamation à la CNIL (cnil.fr).")])] };
+      carte("Vos droits", [p("Vous pouvez à tout moment exporter vos données (Réglages, Sauvegarder) ou les supprimer définitivement (Profil, Supprimer mon compte)."), h("p", null, ["Éditeur : " + EDITEUR.nom + ". Contact : ", h("a", { href: "mailto:" + EDITEUR.contact, text: EDITEUR.contact }), "."]), p("Vous pouvez aussi adresser une réclamation à la CNIL (cnil.fr).")])] };
   }
 
   /* ================= Connexion par code secret ou empreinte ================= */
@@ -1639,6 +1646,7 @@
         item("#profil-securite", "cadenas", "Connexion et sécurité", VERR.bio ? "Mot de passe et empreinte" : "Mot de passe"),
         item("#reglages", "reglage", "Réglages", "Relances, notifications, sauvegarde"),
         GM.clientId ? item("#emails", "mail", "Réponses par e-mail", "Gmail") : null,
+        h("li", null, [h("a", { class: "menu-item", href: lienAvis() }, [h("span", { class: "acces-ico" }, [ico("bulle")]), h("span", { class: "mi-txt" }, [h("strong", { text: "Donner mon avis" }), h("small", { text: "Une idée, un problème ? Écrivez-nous" })]), ico("chevron", "chev")])]),
         item("#confidentialite", "bouclier", "Conditions et confidentialité"),
         item("#bienvenue", "mallette", "Revoir la présentation")]),
       h("ul", { class: "menu carte", "aria-label": "Compte" }, [item("#profil-supprimer", "corbeille", "Supprimer mon compte", "Efface le compte et toutes les données")]),
