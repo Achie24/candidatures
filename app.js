@@ -7,7 +7,10 @@
   var CLE_PROFIL = "suivi-candidatures-valerie-profil";
   var PROFIL = { prenom: "", nom: "", tel: "", mail: "", metier: "", ville: "", mobilite: "", linkedin: "" };
   var TYPES_FINANCE = ["Contrôle de gestion", "Gestion financière", "Comptabilité fournisseurs", "Comptabilité cabinet", "Cash control", "Autre"];
-  var TYPES_GENERIQUES = ["Finance et comptabilité", "Commerce et vente", "Administratif et RH", "Informatique et numérique", "Santé et social", "Autre"];
+  var FB = window.FERVAL_BANQUE || { general: [], familles: {} };
+  var FAMILLE_NOMS = Object.keys(FB.familles || {});
+  var ANCIENS_GENERIQUES = ["Finance et comptabilité", "Commerce et vente", "Administratif et RH", "Informatique et numérique", "Santé et social", "Autre"];
+  var TYPES_GENERIQUES = FAMILLE_NOMS.length ? FAMILLE_NOMS.concat(["Autre"]) : ANCIENS_GENERIQUES.slice();
   var TYPES = TYPES_GENERIQUES.slice();
   var STATUTS = ["À chercher", "Prête à envoyer", "Envoyée", "Relancée", "Entretien", "Offre reçue", "Refusée", "Abandonnée"];
   var ACTIFS = ["Envoyée", "Relancée"], REPONSES = ["Entretien", "Offre reçue", "Refusée"], CLOS = ["Refusée", "Abandonnée"];
@@ -30,6 +33,7 @@
   try { var r0 = JSON.parse(lireLS(CLE_REG) || "null"); if (r0) Object.keys(REG).forEach(function (k) { if (r0[k] != null && r0[k] !== "") REG[k] = r0[k]; }); } catch (e) {}
   try { var p0 = JSON.parse(lireLS(CLE_PROFIL) || "null"); if (p0) Object.keys(PROFIL).forEach(function (k) { if (p0[k]) PROFIL[k] = p0[k]; }); } catch (e) {}
   var liste = charger(); ecrireLS(CLE, JSON.stringify(liste));
+  if (Array.isArray(REG.types) && REG.types.join("|") === ANCIENS_GENERIQUES.join("|")) REG.types = null;
   if (Array.isArray(REG.types) && REG.types.length) TYPES = REG.types.slice();
   else if (liste.some(function (c) { return c.type !== "Autre" && TYPES_FINANCE.indexOf(c.type) >= 0; })) TYPES = TYPES_FINANCE.slice();
   if (!PROFIL.prenom && PROFIL.nom) PROFIL.prenom = PROFIL.nom.split(" ")[0];
@@ -1668,7 +1672,7 @@
     setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
   }
   function sauvegarder() {
-    telecharger("sauvegarde-" + slug(APP_NOM).toLowerCase() + "-" + iso(aujourdHui()) + ".json", JSON.stringify({ version: 3, profil: PROFIL, reglages: REG, banque: BANQUE === BANQUE_DEFAUT ? undefined : BANQUE, gmail: { clientId: GM.clientId }, cv: cvVide() ? undefined : CV, candidatures: liste }, null, 2), "application/json");
+    telecharger("sauvegarde-" + slug(APP_NOM).toLowerCase() + "-" + iso(aujourdHui()) + ".json", JSON.stringify({ version: 3, profil: PROFIL, reglages: REG, banque: (function () { try { return JSON.parse(lireLS(CLE_BANQUE) || "null") || undefined; } catch (e) { return undefined; } })(), gmail: { clientId: GM.clientId }, cv: cvVide() ? undefined : CV, candidatures: liste }, null, 2), "application/json");
     ecrireLS(CLE_SAUV, iso(aujourdHui())); annoncer("Sauvegarde téléchargée dans le dossier Téléchargements."); rendre();
   }
   function exporterCSV() {
@@ -1690,7 +1694,7 @@
         if (liste.length && !window.confirm("Remplacer les " + liste.length + " candidatures de ce téléphone par les " + arr.length + " de la sauvegarde ?")) { e.target.value = ""; return; }
         liste = arr.map(function (c) { c.id = c.id || nouvelId(); return normaliser(c); });
         if (d.profil) { Object.keys(PROFIL).forEach(function (k) { if (d.profil[k]) PROFIL[k] = d.profil[k]; }); ecrireLS(CLE_PROFIL, JSON.stringify(PROFIL)); }
-        if (d.banque && Array.isArray(d.banque.general)) { BANQUE = d.banque; ecrireLS(CLE_BANQUE, JSON.stringify(BANQUE)); }
+        if (d.banque && Array.isArray(d.banque.general)) { ecrireLS(CLE_BANQUE, JSON.stringify(d.banque)); BANQUE = fusionnerBanque(d.banque); }
         if (d.cv) { CV = cvNormaliser(d.cv); cvSauver(); }
         if (d.reglages && Array.isArray(d.reglages.types) && d.reglages.types.length) TYPES = d.reglages.types.slice();
         if (d.gmail && d.gmail.clientId) { GM.clientId = d.gmail.clientId; gmSauver(); }
@@ -1755,16 +1759,21 @@
 
   /* ================= Simulation d'entretien ================= */
   var CLE_BANQUE = "suivi-candidatures-valerie-banque";
-  var BANQUE_DEFAUT = { general: [
-    { id: "g1", cat: "Parcours et motivation", q: "Présentez-vous en deux minutes.", but: "Vérifier que vous savez résumer votre parcours et le relier au poste.", conseil: "Suivez un fil simple : formation, expériences, un résultat marquant, pourquoi ce poste. Deux minutes au maximum.", exemple: "" },
-    { id: "g2", cat: "Parcours et motivation", q: "Pourquoi notre entreprise et pourquoi ce poste ?", but: "Mesurer votre motivation et ce que vous savez de l'entreprise.", conseil: "Citez deux éléments précis sur {entreprise} et reliez-les à ce que vous apportez.", exemple: "" },
-    { id: "g4", cat: "Parcours et motivation", q: "Quelles sont vos principales qualités ?", but: "Vérifier que vos qualités correspondent au poste.", conseil: "Trois qualités au maximum, chacune prouvée par un exemple concret.", exemple: "" },
-    { id: "g5", cat: "Parcours et motivation", q: "Quel est votre principal défaut ?", but: "Tester votre lucidité.", conseil: "Un vrai défaut, non bloquant pour le poste, avec ce que vous faites pour le corriger.", exemple: "" },
-    { id: "g6", cat: "Parcours et motivation", q: "Parlez-moi d'une réussite dont vous êtes fière.", but: "Voir comment vous agissez et si vous obtenez des résultats.", conseil: "Méthode STAR : Situation, Tâche, Action, Résultat chiffré.", exemple: "" },
-    { id: "g13", cat: "Parcours et motivation", q: "Avez-vous des questions à nous poser ?", but: "Mesurer votre intérêt réel pour le poste.", conseil: "Préparez deux ou trois questions sur les missions, les outils et l'équipe.", exemple: "" }
-  ] };
+  var BANQUE_DEFAUT = (function () {
+    var b = { general: (FB.general || []).slice() };
+    FAMILLE_NOMS.forEach(function (f) { b[f] = FB.familles[f]; });
+    return b;
+  })();
+  // Fusion : la banque personnelle (importée) garde ses questions, et reçoit les familles et questions publiques manquantes.
+  function fusionnerBanque(perso) {
+    var b = {}; Object.keys(perso).forEach(function (k) { b[k] = perso[k]; });
+    var ids = {}; (b.general || []).forEach(function (q) { ids[q.id] = 1; });
+    b.general = (b.general || []).concat((BANQUE_DEFAUT.general || []).filter(function (q) { return !ids[q.id]; }));
+    FAMILLE_NOMS.forEach(function (f) { if (!Array.isArray(b[f]) || !b[f].length) b[f] = BANQUE_DEFAUT[f]; });
+    return b;
+  }
   var BANQUE = BANQUE_DEFAUT;
-  try { var b0 = JSON.parse(lireLS(CLE_BANQUE) || "null"); if (b0 && Array.isArray(b0.general)) BANQUE = b0; } catch (e) {}
+  try { var b0 = JSON.parse(lireLS(CLE_BANQUE) || "null"); if (b0 && Array.isArray(b0.general)) BANQUE = fusionnerBanque(b0); } catch (e) {}
   var NIVEAUX = ["À l'aise", "Moyen", "À retravailler"];
   var SIM = null, chrono = null;
 
@@ -1831,8 +1840,11 @@
         h("a", { class: "bouton small primary", href: "#simulation-" + c.id, text: "S'entraîner", "aria-label": "S'entraîner pour l'entretien " + c.entreprise + ", " + c.poste })
       ]));
     });
-    var selType = h("select", { id: "sim-type" }, TYPES.filter(function (t) { return t !== "Autre"; }).map(function (t, i) { return h("option", { value: String(TYPES.indexOf(t)), text: t }); }));
-    var avert = BANQUE === BANQUE_DEFAUT ? h("div", { class: "alert", role: "note" }, ["Seules les questions de base sont disponibles. Importez le fichier de départ ou une sauvegarde (Réglages) pour avoir toutes les questions, les conseils et les exemples de réponse."]) : null;
+    var optsType = [];
+    TYPES.forEach(function (t, i) { if (t !== "Autre" && (BANQUE[t] || []).length) optsType.push(h("option", { value: "type-" + i, text: t })); });
+    FAMILLE_NOMS.forEach(function (f, i) { if (TYPES.indexOf(f) < 0) optsType.push(h("option", { value: "famille-" + i, text: f })); });
+    var selType = h("select", { id: "sim-type" }, optsType);
+    var avert = null;
     var optSim = function (icon, t, sous, f) { return h("li", null, [h("button", { type: "button", class: "menu-item", onclick: f }, [h("span", { class: "acces-ico" }, [ico(icon)]), h("span", { class: "mi-txt" }, [h("strong", { text: t }), h("small", { text: sous })]), ico("chevron", "chev")])]); };
     var iAutre = TYPES.indexOf("Autre");
     return { titre: "Simulateur d'entretien", onglet: "accueil", retour: true, contenu: [
@@ -1844,14 +1856,15 @@
       avert,
       carte(null, [h("p", { style: "margin:0", text: "Entraînez-vous comme en vrai : une question à la fois, avec ce que le recruteur cherche, des conseils, un exemple de réponse, et un bilan à la fin. Les candidatures avec un entretien prévu sont en premier." })]),
       h("section", { "aria-labelledby": "sim-h-cand" }, [h("h2", { id: "sim-h-cand", tabindex: "-1", text: "Entretien personnalisé : choisissez une offre" }), ul]),
-      carte("Entretien technique : votre métier", [h("div", { class: "field" }, [h("label", { for: "sim-type", text: "Type de poste" }), selType]),
-        h("p", { style: "margin:12px 0 0" }, [h("button", { type: "button", class: "primary", text: "Commencer", onclick: function () { location.hash = "#simulation-type-" + selType.value; } })])])
+      carte("Entretien technique : votre métier", [h("div", { class: "field" }, [h("label", { for: "sim-type", text: "Votre métier" }), selType]),
+        h("p", { style: "margin:12px 0 0" }, [h("button", { type: "button", class: "primary", text: "Commencer", onclick: function () { location.hash = "#simulation-" + selType.value; } })])])
     ].filter(Boolean) };
   }
 
   function ecranSimulation(cle) {
     var c = null, type;
     if (cle.indexOf("type-") === 0) { type = TYPES[+cle.slice(5)] || TYPES[0]; }
+    else if (cle.indexOf("famille-") === 0) { type = FAMILLE_NOMS[+cle.slice(8)] || "Autre"; }
     else { c = trouver(cle); if (!c) return ecranIntrouvable(); type = c.type; }
     if (!SIM || SIM.cle !== cle) SIM = { cle: cle, phase: "intro", options: { n: "complet", chrono: false, voix: false }, questions: [], i: 0, rep: [], enregistre: false };
     var nom = c ? c.entreprise : (type === "Autre" ? "entretien classique" : type);
