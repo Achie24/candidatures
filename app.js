@@ -25,7 +25,8 @@
   function depart() { return []; }
   var stockageOk = true;
   function lireLS(k) { try { return localStorage.getItem(k); } catch (e) { stockageOk = false; return null; } }
-  function ecrireLS(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { stockageOk = false; return false; } }
+  var EFFACE = false;
+  function ecrireLS(k, v) { if (EFFACE) return true; try { localStorage.setItem(k, v); return true; } catch (e) { stockageOk = false; return false; } }
   function charger() { var b = lireLS(CLE); if (b) { try { var d = JSON.parse(b); if (Array.isArray(d)) return d.map(normaliser); } catch (e) {} } return depart(); }
   function enregistrer() { if (!ecrireLS(CLE, JSON.stringify(liste))) annoncer("Attention : l'enregistrement a échoué. Faites une sauvegarde depuis Réglages."); majCompteur(); }
 
@@ -1302,7 +1303,7 @@
     return { titre: "Confidentialité", retour: true, onglet: "profil", contenu: [
       carte("Vos données restent chez vous", [p("Toutes vos informations (candidatures, CV, lettres, notes, simulations d'entretien) sont enregistrées uniquement sur votre appareil. Elles ne sont envoyées à aucun serveur de l'application : nous ne pouvons ni les lire, ni les vendre, ni les partager."), p("L'application ne contient ni publicité, ni outil de mesure d'audience, ni traceur."), p("Si vous désinstallez l'application ou effacez les données du navigateur, vos informations sont supprimées. Pensez à faire des sauvegardes depuis les Réglages.")]),
       carte("Services extérieurs", [p("Les boutons de recherche d'offres ouvrent des sites extérieurs (France Travail, Indeed, HelloWork, APEC, Welcome to the Jungle, LinkedIn, Google). Leur utilisation est soumise à leurs propres conditions et politiques de confidentialité."), p("Le bouton « Ouvrir Claude » ouvre le service d'Anthropic : seul le texte que vous choisissez d'y coller lui est transmis."), p("La connexion à Gmail est une option avancée, désactivée par défaut. Si vous l'activez, la lecture de vos e-mails se fait directement entre votre appareil et Google, en lecture seule.")]),
-      carte("Vos droits", [p("Vous pouvez à tout moment exporter vos données (Réglages, Sauvegarder) ou les supprimer (désinstallation ou effacement des données)."), p("Éditeur : " + EDITEUR.nom + ". Contact : " + EDITEUR.contact + "."), p("Vous pouvez aussi adresser une réclamation à la CNIL (cnil.fr).")])] };
+      carte("Vos droits", [p("Vous pouvez à tout moment exporter vos données (Réglages, Sauvegarder) ou les supprimer définitivement (Profil, Supprimer mon compte)."), p("Éditeur : " + EDITEUR.nom + ". Contact : " + EDITEUR.contact + "."), p("Vous pouvez aussi adresser une réclamation à la CNIL (cnil.fr).")])] };
   }
 
   /* ================= Connexion par code secret ou empreinte ================= */
@@ -1414,7 +1415,7 @@
     bulle: "M4 5h16v11H8l-4 4zM8 10h8", calendrier: "M4 5h16v16H4zM8 3v4M16 3v4M4 10h16", trophee: "M8 4h8v5a4 4 0 0 1-8 0zM8 6H5c0 3 1 5 3 5M16 6h3c0 3-1 5-3 5M12 13v4M8 21h8M10 17h4",
     chevron: "M9 6l6 6-6 6", user: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0", cadenas: "M6 11h12v10H6zM8 11V8a4 4 0 0 1 8 0v3",
     reglage: "M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M14 4v4M8 10v4M16 16v4", bouclier: "M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z",
-    mail: "M3 5h18v14H3zM3 6l9 7 9-7", sortie: "M10 4H5v16h5M14 8l4 4-4 4M18 12H9", signet: "M6 3h12v18l-6-4-6 4z", oeil: "M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6",
+    mail: "M3 5h18v14H3zM3 6l9 7 9-7", sortie: "M10 4H5v16h5M14 8l4 4-4 4M18 12H9", corbeille: "M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3", signet: "M6 3h12v18l-6-4-6 4z", oeil: "M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6",
     filtre: "M4 6h16M7 12h10M10 18h4", graph: "M5 20V11M10 20V5M15 20v-7M20 20V9M3 20h18", entretien: "M12 3a8 8 0 0 0-8 8v4a3 3 0 0 0 3 3h1v-7H6M12 3a8 8 0 0 1 8 8v4a3 3 0 0 1-3 3h-1v-7h2"
   };
   function illu(nom, cls) { var s = h("span", { class: "illu " + (cls || ""), "aria-hidden": "true" }); s.innerHTML = ILL[nom]; return s; }
@@ -1640,7 +1641,44 @@
         GM.clientId ? item("#emails", "mail", "Réponses par e-mail", "Gmail") : null,
         item("#confidentialite", "bouclier", "Conditions et confidentialité"),
         item("#bienvenue", "mallette", "Revoir la présentation")]),
+      h("ul", { class: "menu carte", "aria-label": "Compte" }, [item("#profil-supprimer", "corbeille", "Supprimer mon compte", "Efface le compte et toutes les données")]),
       h("button", { type: "button", class: "full deconnexion", onclick: function () { VERR.connecte = false; verrSauver(); VERROUILLE = true; verrMode = "code"; location.hash = "#accueil"; rendre(true); annoncer("Vous êtes déconnectée."); } }, [ico("sortie"), h("span", { text: "Se déconnecter" })])] };
+  }
+  function effacerTout() {
+    try { if (gmJeton) google.accounts.oauth2.revoke(gmJeton, function () {}); } catch (x) {}
+    try { Object.keys(localStorage).filter(function (k) { return k.indexOf("suivi-candidatures-valerie") === 0; }).forEach(function (k) { localStorage.removeItem(k); }); } catch (x) {}
+    try { sessionStorage.clear(); } catch (x) {}
+  }
+  function ecranSupprimerCompte() {
+    var msg = h("p", { id: "sup-msg", class: "late", role: "alert" });
+    var cb = h("input", { type: "checkbox", id: "sup-ok" });
+    var lst = function (t) { return h("li", { text: t }); };
+    return { titre: "Supprimer mon compte", onglet: "profil", retour: true, focus: "sup-titre", contenu: [
+      carte(null, [
+        h("h2", { id: "sup-titre", tabindex: "-1", text: "Supprimer mon compte" }),
+        h("p", { text: "La suppression est définitive. Tout ce qui est enregistré dans " + APP_NOM + " sur cet appareil sera effacé :" }),
+        h("ul", { class: "sup-liste" }, [lst("votre compte (e-mail, mot de passe, question de secours, empreinte) ;"), lst("vos candidatures, notes et relances ;"), lst("votre CV vitrine et vos lettres ;"), lst("vos simulations d'entretien et vos statistiques ;"), lst("vos réglages et la connexion Gmail.")]),
+        h("p", { class: "muted petit", text: "Vos données n'étant enregistrées que sur cet appareil, aucune copie ne reste chez nous. Si vous voulez les garder, téléchargez d'abord une sauvegarde." }),
+        h("button", { type: "button", class: "full", text: "Télécharger une sauvegarde d'abord", onclick: function () { sauvegarder(); } })
+      ]),
+      carte("Confirmer la suppression", [
+        h("form", { novalidate: "novalidate", onsubmit: function (ev) {
+          ev.preventDefault(); msg.textContent = "";
+          var mdp = $("sup-mdp");
+          if (!cb.checked) { msg.textContent = "Cochez la case pour confirmer."; cb.focus(); return; }
+          if (!mdp.value) { msg.textContent = "Saisissez votre mot de passe."; mdp.focus(); return; }
+          verifierCode(mdp.value).then(function (ok) {
+            if (!ok) { msg.textContent = "Mot de passe incorrect."; mdp.value = ""; mdp.focus(); return; }
+            EFFACE = true; effacerTout();
+            location.replace(location.pathname + location.search);
+          });
+        } }, [
+          champMdp("sup-mdp", "Votre mot de passe", "current-password"),
+          h("label", { class: "check cgu", for: "sup-ok" }, [cb, h("span", { text: "Je comprends que mon compte et toutes mes données seront supprimés définitivement." })]),
+          msg,
+          h("button", { type: "submit", class: "danger full", text: "Supprimer définitivement mon compte" })
+        ])
+      ])] };
   }
   function ecranSecurite() { return { titre: "Connexion et sécurité", onglet: "profil", retour: true, contenu: [carteSecurite()] }; }
 
@@ -2075,6 +2113,7 @@
     else if (VERROUILLE) e = ecranVerrou();
     else if (hsh === "profil") e = ecranProfilMenu();
     else if (hsh === "profil-infos") e = ecranProfilInfos();
+    else if (hsh === "profil-supprimer") e = ecranSupprimerCompte();
     else if (hsh === "profil-securite") e = ecranSecurite();
     else if (hsh === "bienvenue" || hsh === "inscription") e = ecranIntro(true);
     else if (hsh === "afaire") e = ecranAFaire();
