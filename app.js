@@ -1125,9 +1125,7 @@
       h("div", { class: "boutons", style: "margin-top:12px" }, [
         !cvVide() ? h("button", { type: "button", class: "full", text: "Télécharger mon CV vitrine en Word", onclick: function () { docxCV(adVitrine(), "CV_vitrine_" + slug(CV.nom) + ".docx").then(function () { annoncer("CV vitrine téléchargé."); }).catch(function (e) { annoncer(e.message); }); } }) : null,
         !cvVide() ? h("button", { type: "button", class: "full", text: "Télécharger mon CV vitrine en PDF", onclick: function () { pdfCV(adVitrine(), "CV_vitrine_" + slug(CV.nom) + ".pdf").then(function () { annoncer("CV vitrine téléchargé en PDF."); }).catch(function (e) { annoncer(e.message); }); } }) : null,
-        !cvVide() ? h("details", { class: "avance" }, [h("summary", { text: "Copie de sécurité (option avancée)" }),
-          h("p", { class: "muted petit", text: "Ce fichier .json ne s'ouvre pas comme un CV : il sert seulement à remettre votre CV vitrine dans Ferval, par exemple sur un nouveau téléphone. Pour lire ou envoyer votre CV, utilisez le bouton Word ci-dessus." }),
-          h("button", { type: "button", class: "full", text: "Télécharger la copie de sécurité (.json)", onclick: function () { telecharger("cv-vitrine-" + slug(CV.nom).toLowerCase() + ".json", JSON.stringify({ cv: CV }, null, 2), "application/json"); annoncer("Copie de sécurité enregistrée dans Téléchargements."); } })]) : null
+        !cvVide() ? h("p", { class: "muted petit", text: "Votre CV vitrine est aussi enregistré dans la sauvegarde générale (Profil › Réglages › Sauvegarde)." }) : null
       ])
     ]));
     var champ = function (obj, k, label, opts) {
