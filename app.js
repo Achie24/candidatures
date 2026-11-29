@@ -2,7 +2,7 @@
   "use strict";
 
   /* ================= Données et réglages ================= */
-  var APP_NOM = "Mes Candidatures"; /* nom provisoire : à changer ici, dans index.html (<title>, .marque) et manifest.webmanifest */
+  var APP_NOM = "Ferval"; /* nom provisoire : à changer ici, dans index.html (<title>, .marque) et manifest.webmanifest */
   var CLE = "suivi-candidatures-valerie-v1", CLE_SAUV = "suivi-candidatures-valerie-derniere-sauvegarde", CLE_REG = "suivi-candidatures-valerie-reglages", CLE_NOTIF = "suivi-candidatures-valerie-notif-jour";
   var CLE_PROFIL = "suivi-candidatures-valerie-profil";
   var PROFIL = { prenom: "", nom: "", tel: "", mail: "", metier: "", ville: "", mobilite: "", linkedin: "" };
@@ -26,7 +26,7 @@
   function charger() { var b = lireLS(CLE); if (b) { try { var d = JSON.parse(b); if (Array.isArray(d)) return d.map(normaliser); } catch (e) {} } return depart(); }
   function enregistrer() { if (!ecrireLS(CLE, JSON.stringify(liste))) annoncer("Attention : l'enregistrement a échoué. Faites une sauvegarde depuis Réglages."); majCompteur(); }
 
-  var REG = { d1: 7, d2: 7, max: 2, heure: "09:00", types: null };
+  var REG = { d1: 7, d2: 7, max: 2, heure: "09:00", types: null, objectif: 5 };
   try { var r0 = JSON.parse(lireLS(CLE_REG) || "null"); if (r0) Object.keys(REG).forEach(function (k) { if (r0[k] != null && r0[k] !== "") REG[k] = r0[k]; }); } catch (e) {}
   try { var p0 = JSON.parse(lireLS(CLE_PROFIL) || "null"); if (p0) Object.keys(PROFIL).forEach(function (k) { if (p0[k]) PROFIL[k] = p0[k]; }); } catch (e) {}
   var liste = charger(); ecrireLS(CLE, JSON.stringify(liste));
@@ -137,7 +137,7 @@
   }
 
   /* ================= Écrans ================= */
-  function ecranAccueil() {
+  function ecranAFaire() {
     var dues = liste.filter(relanceDue);
     var envoyees = liste.filter(function (c) { return !!c.envoyee; });
     var repondues = envoyees.filter(function (c) { return REPONSES.indexOf(c.statut) >= 0; });
@@ -151,12 +151,6 @@
     var nb = function (f) { return liste.filter(f).length; };
     var out = [];
     var bonjour = h("p", { class: "muted", style: "margin:0 0 12px" }, ["Bonjour" + (PROFIL.prenom ? " " + PROFIL.prenom : "") + ". Nous sommes le " + lisible(iso(aujourdHui())) + "."]);
-    out.push(bonjour);
-    out.push(h("nav", { class: "raccourcis", "aria-label": "Raccourcis" }, [["#offres", "Chercher des offres", "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-4.3-4.3"], ["#profil", "Mon profil", "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0"], ["#cv", "Mon CV", "M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6"], ["#entrainement", "S'entraîner", "M4 5h16v11H8l-4 4zM9 10h6"]].map(function (x) {
-      var ic = document.createElementNS("http://www.w3.org/2000/svg", "svg"); ic.setAttribute("viewBox", "0 0 24 24"); ic.setAttribute("aria-hidden", "true"); ic.setAttribute("fill", "none"); ic.setAttribute("stroke", "currentColor"); ic.setAttribute("stroke-width", "2");
-      var pth = document.createElementNS("http://www.w3.org/2000/svg", "path"); pth.setAttribute("d", x[2]); ic.appendChild(pth);
-      return h("a", { href: x[0], class: "raccourci" }, [ic, h("span", { text: x[1] })]); })));
-    if (!VERR.actif) out.push(h("div", { class: "alert", role: "note" }, [h("strong", { text: "Protégez vos données : " }), "créez un code de connexion. ", h("a", { href: "#profil", text: "Le faire dans Mon profil" })]));
     if (!liste.length) {
       out.push(carte("Bienvenue", [
         h("p", { style: "margin:0 0 12px", text: "Aucune candidature sur ce téléphone pour l'instant. Si vous avez reçu un fichier de départ ou une sauvegarde, importez-le depuis Réglages. Sinon, ajoutez votre première candidature." }),
@@ -210,8 +204,6 @@
       todo.push(h("div", { class: "carte todo", style: "--tc:" + b[1] + ";margin:0 0 12px" }, cont));
     });
     out.push(h("section", { "aria-label": "À faire" }, todo));
-    out.push(carte("Trouver des offres", [h("p", { style: "margin:0 0 12px", text: "Cherchez sur France Travail, Indeed, HelloWork, l'APEC, Welcome to the Jungle ou LinkedIn en un geste, puis ajoutez les annonces qui vous plaisent." }), h("a", { class: "bouton primary", href: "#offres", text: "Chercher des offres" })]));
-    out.push(carte("Mon CV vitrine", [h("p", { style: "margin:0 0 12px", text: cvVide() ? "Créez ou importez votre CV vitrine : l'application l'adaptera ensuite à chaque offre, avec une lettre de motivation." : "Votre CV vitrine contient " + CV.experiences.length + " expérience(s). Ouvrez une candidature, puis « Adapter mon CV et ma lettre »." }), h("a", { class: "bouton primary", href: "#cv", text: cvVide() ? "Créer mon CV vitrine" : "Voir ou modifier mon CV vitrine" })]));
     if (liste.length && GM.clientId) out.push(carte("Réponses par e-mail", [h("p", { style: "margin:0 0 12px", text: GM.clientId ? "Retrouvez dans votre boîte Gmail les réponses des entreprises, puis validez-les en un geste." : "Reliez votre boîte Gmail pour retrouver les réponses des entreprises." }), h("a", { class: "bouton primary", href: "#emails", text: GM.clientId ? "Vérifier mes e-mails" : "Configurer Gmail" })]));
     out.push(carte("Simulations d'entretien", [h("p", { style: "margin:0 0 12px", text: "Entraînez-vous aux questions des recruteurs, pour chaque poste où vous avez postulé." }), h("a", { class: "bouton primary", href: "#entrainement", text: "S'entraîner aux entretiens" })]));
 
@@ -223,7 +215,7 @@
       return u;
     }
     out.push(carte("Répartition", [h("h3", { text: "Par statut" }), barres(STATUTS, "statut", CLS_STATUT), h("h3", { text: "Par type de poste", style: "margin-top:14px" }), barres(TYPES, "type", CLS_TYPE)]));
-    return { titre: "Accueil", onglet: "accueil", contenu: out };
+    return { titre: "À faire et tableau de bord", onglet: "accueil", retour: true, contenu: out };
   }
 
   var filtres = { texte: "", statut: "", type: "", tri: "action", closes: true };
@@ -447,7 +439,7 @@
     };
     out.push(carte("Relances automatiques", [
       h("p", { class: "muted petit", style: "margin:0 0 12px", text: "Chaque candidature envoyée reçoit son calendrier de relances selon ces réglages." }),
-      h("div", { class: "champs deux" }, [champ("d1", "Première relance, jours après l'envoi", "number", 1, 60), champ("d2", "Relances suivantes, jours d'écart", "number", 1, 60), champ("max", "Nombre maximum de relances", "number", 1, 5), champ("heure", "Heure des rappels", "time")])
+      h("div", { class: "champs deux" }, [champ("d1", "Première relance, jours après l'envoi", "number", 1, 60), champ("d2", "Relances suivantes, jours d'écart", "number", 1, 60), champ("max", "Nombre maximum de relances", "number", 1, 5), champ("heure", "Heure des rappels", "time"), champ("objectif", "Objectif : candidatures envoyées par semaine", "number", 1, 50)])
     ]));
 
     var notifEtat = !("Notification" in window) ? "indisponible" : Notification.permission;
@@ -466,7 +458,6 @@
       el.addEventListener("change", function () { PROFIL[k] = el.value.trim(); ecrireLS(CLE_PROFIL, JSON.stringify(PROFIL)); annoncer("Profil enregistré."); });
       return h("div", { class: "field" }, [h("label", { for: "p-" + k, text: label }), el]);
     };
-    out.push(carte("Mon profil et connexion", [h("p", { style: "margin:0 0 12px", text: "Vos informations, votre métier recherché, votre CV vitrine et votre code de connexion sont réunis dans Mon profil." }), h("a", { class: "bouton primary", href: "#profil", text: "Ouvrir Mon profil" })]));
     var typesTa = h("textarea", { id: "r-types", rows: 6 }); typesTa.value = TYPES.join("\n");
     typesTa.addEventListener("change", function () { var t = typesTa.value.split(/\r?\n/).map(function (x) { return x.trim(); }).filter(Boolean); if (t.indexOf("Autre") < 0) t.push("Autre"); TYPES = t; REG.types = t; ecrireLS(CLE_REG, JSON.stringify(REG)); typesTa.value = t.join("\n"); annoncer("Catégories enregistrées."); });
     out.push(carte("Catégories de postes", [h("div", { class: "field" }, [h("label", { for: "r-types", text: "Une catégorie par ligne" }), typesTa]), h("p", { class: "muted petit", style: "margin:8px 0 0", text: "Elles servent à classer et filtrer vos candidatures. Les six premières ont chacune leur couleur." })]));
@@ -490,9 +481,8 @@
       ]),
       h("div", { class: "field", style: "margin-top:12px" }, [h("label", { for: "f-import", text: "Restaurer une sauvegarde (fichier .json)" }), imp])
     ]));
-    out.push(carte("Écran de bienvenue", [h("a", { class: "bouton", href: "#bienvenue", text: "Revoir l'écran de bienvenue" })]));
     out.push(carte("À propos", [h("p", { class: "muted petit", style: "margin:0 0 8px", text: APP_NOM + ", version 4. Fonctionne sans connexion. Vos données restent sur ce téléphone : elles ne sont envoyées à aucun serveur." }), h("a", { href: "#confidentialite", text: "Confidentialité et mentions légales" })]));
-    return { titre: "Réglages", onglet: "reglages", contenu: out };
+    return { titre: "Réglages", onglet: "profil", retour: true, contenu: out };
   }
   /* ================= Réponses par e-mail (Gmail, lecture seule) ================= */
   var CLE_GMAIL = "suivi-candidatures-valerie-gmail";
@@ -613,7 +603,7 @@
       out.push(carte("Connexion à Gmail", [
         h("p", { style: "margin:0 0 12px", text: "Pour retrouver automatiquement les réponses des entreprises dans votre boîte Gmail, ajoutez d'abord l'identifiant client Google dans Réglages." }),
         h("a", { class: "bouton primary", href: "#reglages", text: "Aller aux réglages" })]));
-      return { titre: "Réponses par e-mail", onglet: "accueil", retour: true, contenu: out };
+      return { titre: "Réponses par e-mail", onglet: "profil", retour: true, contenu: out };
     }
     gmChargerGoogle().catch(function () {});
     out.push(carte("Vérifier mes e-mails", [
@@ -646,7 +636,7 @@
       });
     }
     out.push(carte(null, [h("p", { class: "muted petit", style: "margin:0", text: "La détection se fait d'après le nom de l'entreprise et des mots comme « entretien » ou « regret ». Elle peut se tromper, surtout avec les cabinets et les agences d'intérim : vérifiez toujours la candidature et le statut avant d'enregistrer." })]));
-    return { titre: "Réponses par e-mail", onglet: "accueil", retour: true, contenu: out };
+    return { titre: "Réponses par e-mail", onglet: "profil", retour: true, contenu: out };
   }
   function focusApres(i) {
     setTimeout(function () { var b = document.querySelector('[id^="rep-h-"]'); var t = $("btn-verif-mails"); if (b) { b.setAttribute("tabindex", "-1"); b.focus(); } else if (t) t.focus(); }, 50);
@@ -1068,7 +1058,7 @@
       champ(CV, "competences", "Compétences, une catégorie par ligne", { multi: true, rows: 5, full: true, aide: "Exemple : Outils : Excel avancé, Power BI, ERP Genesys" }),
       champ(CV, "qualites", "Qualités, séparées par des virgules", { multi: true, rows: 2, full: true }),
       champ(CV, "langues", "Langues, une par ligne", { multi: true, rows: 3, full: true, aide: "Exemple : Anglais : intermédiaire (B2)" })]));
-    return { titre: "Mon CV vitrine", onglet: "accueil", retour: true, contenu: out };
+    return { titre: "Mon CV vitrine", onglet: "profil", retour: true, contenu: out };
   }
 
   /* ---------- Écran : adapter le CV et la lettre à une offre ---------- */
@@ -1156,7 +1146,7 @@
 
   /* ================= Recherche d'offres, partage, bienvenue, confidentialité ================= */
   var CLE_RECH = "suivi-candidatures-valerie-recherche", CLE_BIENV = "suivi-candidatures-valerie-bienvenue";
-  var RECH = { q: "", l: "", c: "" };
+  var RECH = { q: "", l: "", c: "", tele: false };
   try { var rq0 = JSON.parse(lireLS(CLE_RECH) || "null"); if (rq0) Object.keys(RECH).forEach(function (k) { if (rq0[k] != null) RECH[k] = rq0[k]; }); } catch (e) {}
   if (!RECH.q) RECH.q = PROFIL.metier || ""; if (!RECH.l) RECH.l = PROFIL.ville || "";
   var PARTAGE = null, CLE_BROUILLON = "suivi-candidatures-valerie-brouillon-offre";
@@ -1176,7 +1166,7 @@
         if (!BROUILLON.poste) BROUILLON.poste = devinerPoste(t, x.length > 150 ? x : "");
         if (!BROUILLON.ent) BROUILLON.ent = devinerEntreprise(t, x.length > 150 ? x : "");
         sauverBrouillon();
-        history.replaceState(null, "", location.pathname + "#offres");
+        history.replaceState(null, "", location.pathname + "#offres-ajout");
       }
     } catch (e) {}
   })();
@@ -1209,29 +1199,33 @@
     return m ? m[1].trim() : "";
   }
 
-  function ecranOffres() {
-    var out = [];
+  function ecranOffres(mode) {
+    var out = [], rechSec = [];
     var sauverRech = function () { ecrireLS(CLE_RECH, JSON.stringify(RECH)); };
     var liens = h("ul", { class: "liste-sites", id: "liste-sites", "aria-live": "off" });
     var majLiens = function () {
       liens.innerHTML = "";
       SITES.forEach(function (s) {
-        liens.appendChild(h("li", null, [h("a", { class: "bouton full", href: s[2](RECH.q, RECH.l, RECH.c), target: "_blank", rel: "noopener", "aria-label": "Chercher sur " + s[0] + " (s'ouvre dans le navigateur)" }, [h("strong", { text: s[0] }), h("span", { class: "muted petit", text: s[1] })])]));
+        liens.appendChild(h("li", null, [h("a", { class: "site", href: s[2]((RECH.q + (RECH.tele ? " télétravail" : "")).trim(), RECH.l, RECH.c), target: "_blank", rel: "noopener", "aria-label": "Chercher sur " + s[0] + " (s'ouvre dans le navigateur)" }, [h("strong", { text: s[0] }), h("span", { class: "muted petit", text: s[1] })])]));
       });
     };
-    var iq = h("input", { id: "of-q", type: "search", value: RECH.q, autocomplete: "off", placeholder: "Ex. : contrôleur de gestion" });
-    var il = h("input", { id: "of-l", type: "text", value: RECH.l, autocomplete: "address-level2", placeholder: "Ex. : Paris, Lyon, télétravail" });
-    var ic = h("select", { id: "of-c" }, CONTRATS.map(function (c) { var o = h("option", { value: c, text: c || "Tous les contrats" }); if (c === RECH.c) o.selected = true; return o; }));
+    var iq = h("input", { id: "of-q", type: "search", value: RECH.q, autocomplete: "off", placeholder: "Poste, mot-clé…", "aria-label": "Poste ou mot-clé" });
+    var il = h("input", { id: "of-l", type: "text", value: RECH.l, autocomplete: "address-level2", placeholder: "Ville, région", "aria-label": "Ville ou région" });
+    var ic = h("select", { id: "of-c", "aria-label": "Type de contrat", class: "pastille-select" }, CONTRATS.map(function (c) { var o = h("option", { value: c, text: c || "Contrat" }); if (c === RECH.c) o.selected = true; return o; }));
+    var tele = h("button", { type: "button", class: "pastille", "aria-pressed": RECH.tele ? "true" : "false", text: "Télétravail", onclick: function () { RECH.tele = !RECH.tele; tele.setAttribute("aria-pressed", RECH.tele ? "true" : "false"); majLiens(); sauverRech(); annoncer(RECH.tele ? "Télétravail ajouté à la recherche." : "Télétravail retiré."); } });
     [iq, il].forEach(function (el) { el.addEventListener("input", function () { RECH.q = iq.value.trim(); RECH.l = il.value.trim(); majLiens(); sauverRech(); }); });
     ic.addEventListener("change", function () { RECH.c = ic.value; majLiens(); sauverRech(); });
     majLiens();
-    out.push(h("section", { class: "carte", "aria-labelledby": "of-h-rech" }, [h("h2", { id: "of-h-rech", text: "Chercher des offres" }),
-      h("div", { class: "champs deux" }, [
-        h("div", { class: "field" }, [h("label", { for: "of-q", text: "Métier ou mots-clés" }), iq]),
-        h("div", { class: "field" }, [h("label", { for: "of-l", text: "Ville ou région" }), il]),
-        h("div", { class: "field" }, [h("label", { for: "of-c", text: "Type de contrat" }), ic])]),
-      h("p", { class: "muted petit", style: "margin:12px 0 8px", text: "Choisissez un site : la recherche s'ouvre déjà remplie. Quand une annonce vous plaît, utilisez le bouton « Partager » du navigateur et choisissez " + APP_NOM + ", ou copiez l'annonce dans le formulaire ci-dessous." }),
-      liens]));
+    rechSec.push(h("div", { class: "recherche" }, [ico("loupe"), iq]),
+      h("div", { class: "pastilles" }, [ic, tele, h("span", { class: "pastille pastille-champ" }, [il])]),
+      h("section", { "aria-labelledby": "of-h-sites" }, [h("h2", { id: "of-h-sites", class: "petit-titre", text: "Chercher sur" }), liens]),
+      h("a", { class: "bouton primary full gros", href: "#offres-ajout" }, [ico("plus"), h("span", { text: "Ajouter une annonce trouvée" })]));
+    var enreg = liste.filter(function (c) { return c.statut === "À chercher" || c.statut === "Prête à envoyer"; }).sort(function (x, y) { return (y.preparee || "").localeCompare(x.preparee || ""); });
+    rechSec.push(h("section", { "aria-labelledby": "of-h-mes" }, [h("h2", { id: "of-h-mes", class: "petit-titre", text: "Mes offres enregistrées (" + enreg.length + ")" }),
+      enreg.length ? h("ul", { class: "liste-cand2" }, enreg.map(function (c) {
+        var signet = h("button", { type: "button", class: "signet", "aria-pressed": c.priorite === "Haute" ? "true" : "false", "aria-label": "Prioritaire : " + c.entreprise + ", " + c.poste, onclick: function () { c.priorite = c.priorite === "Haute" ? "Normale" : "Haute"; enregistrer(); signet.setAttribute("aria-pressed", c.priorite === "Haute" ? "true" : "false"); annoncer(c.priorite === "Haute" ? "Marquée prioritaire." : "Priorité retirée."); } }, [ico("signet")]);
+        return h("li", { class: "offre2" }, [h("a", { class: "cand2", href: "#fiche-" + c.id }, [illu("immeuble", "c-ico"), h("span", { class: "c-corps" }, [h("strong", { class: "c-poste", text: c.poste || "Poste à préciser" }), h("span", { class: "c-ent", text: [c.entreprise, c.lieu, c.contrat].filter(Boolean).join(" • ") }), c.salaire ? h("span", { class: "c-bas" }, [h("span", { class: "puce-salaire", text: c.salaire })]) : null])]), signet]);
+      })) : h("p", { class: "vide", text: "Les annonces que vous ajoutez apparaîtront ici." })]));
 
     var fe = h("input", { id: "of-ent", type: "text", value: BROUILLON.ent, autocomplete: "organization" });
     var fp = h("input", { id: "of-poste", type: "text", value: BROUILLON.poste, autocomplete: "off" });
@@ -1262,7 +1256,7 @@
       location.hash = adapterEnsuite ? "#adapter-" + c.id : "#fiche-" + c.id;
       setTimeout(function () { annoncer("Candidature " + c.entreprise + " ajoutée." + (adapterEnsuite && c.offre.length < 80 ? " Collez le texte de l'annonce pour adapter votre CV." : "")); }, 150);
     };
-    out.push(h("section", { class: "carte", "aria-labelledby": "of-h-ajout" }, [h("h2", { id: "of-h-ajout", tabindex: "-1", text: PARTAGE ? "Annonce reçue : vérifiez et ajoutez-la" : "Ajouter une annonce trouvée" }),
+    out.push(h("section", { class: "carte", "aria-labelledby": "of-h-ajout" }, [h("h2", { id: "of-h-ajout", tabindex: "-1", text: PARTAGE ? "Annonce reçue : vérifiez et ajoutez-la" : "Copier-coller l'annonce" }),
       h("ol", { class: "etapes-ajout" }, [h("li", { text: "Sur le site, sélectionnez tout le texte de l'annonce, puis « Copier »." }), h("li", { text: "Revenez ici et touchez « Coller l'annonce »." }), h("li", { text: "Vérifiez l'entreprise et le poste, puis « Ajouter et adapter mon CV »." })]),
       h("button", { type: "button", class: "primary full", style: "margin:4px 0 12px", text: "Coller l'annonce", onclick: coller }),
       h("div", { class: "champs deux" }, [
@@ -1276,7 +1270,8 @@
         h("button", { type: "button", text: "Ajouter seulement", onclick: function () { ajouter(false); } }),
         (BROUILLON.ent || BROUILLON.poste || BROUILLON.lien || BROUILLON.texte) ? h("button", { type: "button", text: "Tout effacer", onclick: function () { BROUILLON = { ent: "", poste: "", lien: "", texte: "" }; sauverBrouillon(); PARTAGE = null; rendre(); annoncer("Formulaire effacé."); } }) : null])]));
     if (PARTAGE) cvFocus = "of-h-ajout";
-    return { titre: "Offres d'emploi", onglet: "offres", contenu: out };
+    if (mode === "ajout") return { titre: "Ajouter une annonce", onglet: "offres", retour: true, contenu: out };
+    return { titre: "Rechercher des offres", onglet: "offres", contenu: rechSec };
   }
 
   function doitAccueillir() { return !PROFIL.prenom && !liste.length && cvVide() && !lireLS(CLE_BIENV); }
@@ -1300,7 +1295,7 @@
   var EDITEUR = { nom: "[Nom de l'éditrice ou de la structure]", contact: "[adresse e-mail de contact]" };
   function ecranConfidentialite() {
     var p = function (t) { return h("p", { style: "margin:0 0 10px", text: t }); };
-    return { titre: "Confidentialité", retour: true, onglet: "reglages", contenu: [
+    return { titre: "Confidentialité", retour: true, onglet: "profil", contenu: [
       carte("Vos données restent chez vous", [p("Toutes vos informations (candidatures, CV, lettres, notes, simulations d'entretien) sont enregistrées uniquement sur votre appareil. Elles ne sont envoyées à aucun serveur de l'application : nous ne pouvons ni les lire, ni les vendre, ni les partager."), p("L'application ne contient ni publicité, ni outil de mesure d'audience, ni traceur."), p("Si vous désinstallez l'application ou effacez les données du navigateur, vos informations sont supprimées. Pensez à faire des sauvegardes depuis les Réglages.")]),
       carte("Services extérieurs", [p("Les boutons de recherche d'offres ouvrent des sites extérieurs (France Travail, Indeed, HelloWork, APEC, Welcome to the Jungle, LinkedIn, Google). Leur utilisation est soumise à leurs propres conditions et politiques de confidentialité."), p("Le bouton « Ouvrir Claude » ouvre le service d'Anthropic : seul le texte que vous choisissez d'y coller lui est transmis."), p("La connexion à Gmail est une option avancée, désactivée par défaut. Si vous l'activez, la lecture de vos e-mails se fait directement entre votre appareil et Google, en lecture seule.")]),
       carte("Vos droits", [p("Vous pouvez à tout moment exporter vos données (Réglages, Sauvegarder) ou les supprimer (désinstallation ou effacement des données)."), p("Éditeur : " + EDITEUR.nom + ". Contact : " + EDITEUR.contact + "."), p("Vous pouvez aussi adresser une réclamation à la CNIL (cnil.fr).")])] };
@@ -1308,10 +1303,10 @@
 
   /* ================= Connexion par code secret ou empreinte ================= */
   var CLE_VERROU = "suivi-candidatures-valerie-verrou";
-  var VERR = { actif: false, sel: "", hash: "", question: "", selR: "", hashR: "", bio: "", delai: 5 };
+  var VERR = { actif: false, mail: "", sel: "", hash: "", question: "", selR: "", hashR: "", bio: "", delai: 30, connecte: false, derniere: 0 };
   try { var v0 = JSON.parse(lireLS(CLE_VERROU) || "null"); if (v0) Object.keys(VERR).forEach(function (k) { if (v0[k] != null) VERR[k] = v0[k]; }); } catch (e) {}
   function verrSauver() { ecrireLS(CLE_VERROU, JSON.stringify(VERR)); }
-  var VERROUILLE = !!VERR.actif, essais = 0, bloqueJusqua = 0, cacheDepuis = 0, verrMode = "code";
+  var VERROUILLE = !!VERR.actif && !(VERR.connecte && (VERR.delai === -1 || (VERR.delai > 0 && Date.now() - (VERR.derniere || 0) < VERR.delai * 60000))), essais = 0, bloqueJusqua = 0, cacheDepuis = 0, verrMode = "code";
   var QUESTIONS = ["Quel est le prénom de votre meilleur(e) ami(e) d'enfance ?", "Dans quelle ville êtes-vous né(e) ?", "Quel était le nom de votre école primaire ?", "Quel est votre plat préféré ?", "Quel est le prénom de votre grand-mère ?"];
   function b64(buf) { var s = "", a = new Uint8Array(buf); for (var i = 0; i < a.length; i++) s += String.fromCharCode(a[i]); return btoa(s); }
   function deB64(t) { var s = atob(t), a = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a; }
@@ -1339,121 +1334,31 @@
     return navigator.credentials.get({ publicKey: { challenge: alea(32), allowCredentials: [{ type: "public-key", id: deB64(VERR.bio), transports: ["internal"] }], userVerification: "required", timeout: 60000, rpId: location.hostname } })
       .then(function (a) { var d = new Uint8Array(a.response.authenticatorData); return !!(d[32] & 0x04); });
   }
-  function deverrouiller() { VERROUILLE = false; essais = 0; verrMode = "code"; rendre(true); annoncer("Bienvenue" + (PROFIL.prenom ? " " + PROFIL.prenom : "") + "."); }
-  document.addEventListener("visibilitychange", function () {
-    if (!VERR.actif) return;
-    if (document.hidden) cacheDepuis = Date.now();
-    else if (!VERROUILLE && cacheDepuis && Date.now() - cacheDepuis >= VERR.delai * 60000) { VERROUILLE = true; rendre(true); }
-  });
 
-  function ecranVerrou() {
-    var out = [];
-    var entete = h("section", { class: "carte verrou-entete", "aria-labelledby": "v-h" }, [
-      h("img", { src: "icon-192.png", alt: "", width: "72", height: "72", class: "verrou-logo" }),
-      h("h2", { id: "v-h", text: APP_NOM }),
-      h("p", { class: "muted", style: "margin:0", text: "Bonjour" + (PROFIL.prenom ? " " + PROFIL.prenom : "") + ". Saisissez votre code pour accéder à vos candidatures." })]);
-    out.push(entete);
-    if (verrMode === "code") {
-      var ic = h("input", { id: "v-code", type: "password", inputmode: "numeric", autocomplete: "current-password", maxlength: "12", "aria-describedby": "v-msg" });
-      var msg = h("p", { id: "v-msg", class: "petit", role: "status", style: "margin:8px 0 0" });
-      var valider = function (ev) {
-        if (ev) ev.preventDefault();
-        var att = bloqueJusqua - Date.now();
-        if (att > 0) { msg.textContent = "Trop d'essais. Réessayez dans " + Math.ceil(att / 1000) + " secondes."; return; }
-        if (!ic.value) { msg.textContent = "Saisissez votre code."; ic.focus(); return; }
-        verifierCode(ic.value).then(function (ok) {
-          if (ok) return deverrouiller();
-          essais++; ic.value = ""; ic.focus();
-          if (essais >= 5) { bloqueJusqua = Date.now() + 30000 * Math.pow(2, essais - 5); msg.textContent = "Code incorrect. Trop d'essais : attendez " + Math.round((bloqueJusqua - Date.now()) / 1000) + " secondes."; }
-          else msg.textContent = "Code incorrect. Il vous reste " + (5 - essais) + " essai(s) avant une pause.";
-          annoncer(msg.textContent);
-        });
-      };
-      out.push(h("form", { class: "carte", "aria-label": "Connexion", onsubmit: valider }, [
-        h("div", { class: "field" }, [h("label", { for: "v-code", text: "Code secret" }), ic]), msg,
-        h("button", { type: "submit", class: "primary full", style: "margin-top:12px", text: "Déverrouiller" }),
-        VERR.bio ? h("button", { type: "button", class: "full", style: "margin-top:8px", text: "Utiliser mon empreinte", onclick: function () {
-          bioVerifier().then(function (ok) { if (ok) deverrouiller(); else annoncer("Empreinte non reconnue. Utilisez votre code."); }).catch(function () { annoncer("Empreinte annulée ou indisponible. Utilisez votre code."); });
-        } }) : null,
-        h("button", { type: "button", class: "lien-discret", style: "margin-top:12px", text: "Code oublié ?", onclick: function () { verrMode = "oubli"; cvFocus = "v-rep"; rendre(); } })]));
-      if (!cvFocus) cvFocus = "v-code";
-    } else {
-      var ir = h("input", { id: "v-rep", type: "text", autocomplete: "off" });
-      var n1 = h("input", { id: "v-n1", type: "password", inputmode: "numeric", autocomplete: "new-password", maxlength: "12" });
-      var n2 = h("input", { id: "v-n2", type: "password", inputmode: "numeric", autocomplete: "new-password", maxlength: "12" });
-      var m2 = h("p", { class: "petit", role: "status", style: "margin:8px 0 0" });
-      out.push(h("form", { class: "carte", "aria-label": "Code oublié", onsubmit: function (ev) {
-        ev.preventDefault();
-        if (!codeValide(n1.value)) { m2.textContent = "Le nouveau code doit contenir de 4 à 12 chiffres."; n1.focus(); return; }
-        if (n1.value !== n2.value) { m2.textContent = "Les deux codes ne sont pas identiques."; n2.focus(); return; }
-        hacher(normReponse(ir.value), VERR.selR).then(function (hs) {
-          if (hs !== VERR.hashR) { essais++; m2.textContent = "Réponse incorrecte."; annoncer(m2.textContent); ir.focus(); return; }
-          definirCode(n1.value).then(function () { verrSauver(); annoncer("Nouveau code enregistré."); deverrouiller(); });
-        });
-      } }, [h("h2", { text: "Code oublié" }),
-        h("p", { style: "margin:0 0 8px", text: VERR.question || "Question de secours" }),
-        h("div", { class: "field" }, [h("label", { for: "v-rep", text: "Votre réponse" }), ir]),
-        h("div", { class: "field" }, [h("label", { for: "v-n1", text: "Nouveau code (4 à 12 chiffres)" }), n1]),
-        h("div", { class: "field" }, [h("label", { for: "v-n2", text: "Confirmez le nouveau code" }), n2]), m2,
-        h("button", { type: "submit", class: "primary full", style: "margin-top:12px", text: "Changer mon code" }),
-        h("button", { type: "button", class: "full", style: "margin-top:8px", text: "Retour", onclick: function () { verrMode = "code"; rendre(); } })]));
-      out.push(carte("Vous ne vous souvenez plus de la réponse ?", [
-        h("p", { class: "petit", style: "margin:0 0 12px", text: "Dernier recours : effacer toutes les données de l'application sur ce téléphone. Vous pourrez ensuite restaurer une sauvegarde." }),
-        h("button", { type: "button", class: "danger full", text: "Effacer toutes mes données", onclick: function () {
-          if (!window.confirm("Effacer définitivement toutes les données de l'application sur ce téléphone ?")) return;
-          if (!window.confirm("Dernière confirmation : vos candidatures, votre CV et vos lettres seront supprimés. Continuer ?")) return;
-          try { Object.keys(localStorage).filter(function (k) { return k.indexOf("suivi-candidatures-valerie") === 0; }).forEach(function (k) { localStorage.removeItem(k); }); } catch (x) {}
-          location.hash = "#accueil"; location.reload();
-        } })]));
-    }
-    return { titre: "Connexion", contenu: out, verrou: true };
-  }
+  document.addEventListener("visibilitychange", function () {
+    if (!VERR.actif || VERROUILLE) return;
+    if (document.hidden) { VERR.derniere = Date.now(); verrSauver(); }
+    else if (VERR.delai >= 0 && VERR.derniere && Date.now() - VERR.derniere >= VERR.delai * 60000) { VERROUILLE = true; rendre(true); }
+  });
 
   function carteSecurite() {
     var enfants = [];
-    var msg = h("p", { class: "petit", role: "status", style: "margin:8px 0 0" });
-    if (!VERR.actif) {
-      var c1 = h("input", { id: "s-c1", type: "password", inputmode: "numeric", autocomplete: "new-password", maxlength: "12" });
-      var c2 = h("input", { id: "s-c2", type: "password", inputmode: "numeric", autocomplete: "new-password", maxlength: "12" });
-      var q = h("select", { id: "s-q" }, QUESTIONS.map(function (t) { return h("option", { value: t, text: t }); }));
-      var r = h("input", { id: "s-r", type: "text", autocomplete: "off" });
-      enfants.push(h("p", { style: "margin:0 0 12px", text: "Protégez l'application : un écran de connexion demandera votre code à chaque ouverture." }),
-        h("div", { class: "champs deux" }, [
-          h("div", { class: "field" }, [h("label", { for: "s-c1", text: "Choisissez un code (4 à 12 chiffres)" }), c1]),
-          h("div", { class: "field" }, [h("label", { for: "s-c2", text: "Confirmez le code" }), c2]),
-          h("div", { class: "field full" }, [h("label", { for: "s-q", text: "Question de secours, en cas d'oubli" }), q]),
-          h("div", { class: "field full" }, [h("label", { for: "s-r", text: "Votre réponse" }), r])]), msg,
-        h("button", { type: "button", class: "primary full", style: "margin-top:12px", text: "Activer l'écran de connexion", onclick: function () {
-          if (!codeValide(c1.value)) { msg.textContent = "Le code doit contenir de 4 à 12 chiffres."; annoncer(msg.textContent); c1.focus(); return; }
-          if (c1.value !== c2.value) { msg.textContent = "Les deux codes ne sont pas identiques."; annoncer(msg.textContent); c2.focus(); return; }
-          if (normReponse(r.value).length < 2) { msg.textContent = "Indiquez une réponse à la question de secours."; annoncer(msg.textContent); r.focus(); return; }
-          VERR.selR = b64(alea(16)); VERR.question = q.value;
-          Promise.all([definirCode(c1.value), hacher(normReponse(r.value), VERR.selR).then(function (hs) { VERR.hashR = hs; })]).then(function () {
-            VERR.actif = true; verrSauver(); cvFocus = "sec-h"; rendre(); annoncer("Écran de connexion activé. Votre code sera demandé à la prochaine ouverture.");
-          });
-        } }));
-    } else {
-      var cA = h("input", { id: "s-ca", type: "password", inputmode: "numeric", autocomplete: "current-password", maxlength: "12" });
-      var cN = h("input", { id: "s-cn", type: "password", inputmode: "numeric", autocomplete: "new-password", maxlength: "12" });
-      var dl = h("select", { id: "s-delai" }, [[0, "Dès que je quitte l'application"], [1, "Après 1 minute"], [5, "Après 5 minutes"], [15, "Après 15 minutes"], [60, "Après 1 heure"]].map(function (x) { var o = h("option", { value: x[0], text: x[1] }); if (+VERR.delai === x[0]) o.selected = true; return o; }));
-      dl.addEventListener("change", function () { VERR.delai = +dl.value; verrSauver(); annoncer("Réglage enregistré."); });
-      var avecCode = function (f) { if (!cA.value) { msg.textContent = "Saisissez d'abord votre code actuel."; annoncer(msg.textContent); cA.focus(); return; } verifierCode(cA.value).then(function (ok) { if (!ok) { msg.textContent = "Code actuel incorrect."; annoncer(msg.textContent); cA.focus(); return; } f(); }); };
-      var bioBtn = h("button", { type: "button", class: "full", hidden: true, text: VERR.bio ? "Désactiver l'empreinte" : "Activer l'empreinte digitale", onclick: function () {
-        if (VERR.bio) { VERR.bio = ""; verrSauver(); cvFocus = "sec-h"; rendre(); annoncer("Empreinte désactivée."); return; }
-        bioEnregistrer().then(function () { cvFocus = "sec-h"; rendre(); annoncer("Empreinte activée. Vous pourrez l'utiliser sur l'écran de connexion."); }).catch(function () { annoncer("L'empreinte n'a pas pu être activée sur ce téléphone."); });
-      } });
-      bioDispo().then(function (ok) { if (ok || VERR.bio) bioBtn.hidden = false; });
-      enfants.push(h("p", { style: "margin:0 0 12px", text: "Écran de connexion activé" + (VERR.bio ? ", avec l'empreinte digitale." : ".") }),
-        h("div", { class: "field" }, [h("label", { for: "s-delai", text: "Redemander le code" }), dl]),
-        h("div", { class: "boutons", style: "margin:12px 0" }, [bioBtn]),
-        h("div", { class: "champs deux" }, [
-          h("div", { class: "field" }, [h("label", { for: "s-ca", text: "Code actuel" }), cA]),
-          h("div", { class: "field" }, [h("label", { for: "s-cn", text: "Nouveau code (pour le changer)" }), cN])]), msg,
-        h("div", { class: "boutons", style: "margin-top:12px" }, [
-          h("button", { type: "button", text: "Changer le code", onclick: function () { if (!codeValide(cN.value)) { msg.textContent = "Le nouveau code doit contenir de 4 à 12 chiffres."; annoncer(msg.textContent); cN.focus(); return; } avecCode(function () { definirCode(cN.value).then(function () { verrSauver(); cA.value = cN.value = ""; msg.textContent = "Code changé."; annoncer("Code changé."); }); }); } }),
-          h("button", { type: "button", text: "Désactiver l'écran de connexion", onclick: function () { avecCode(function () { VERR = { actif: false, sel: "", hash: "", question: "", selR: "", hashR: "", bio: "", delai: 5 }; verrSauver(); cvFocus = "sec-h"; rendre(); annoncer("Écran de connexion désactivé."); }); } })]));
-    }
-    enfants.push(h("p", { class: "muted petit", style: "margin:12px 0 0", text: "Le code protège l'accès à l'application sur ce téléphone. Il n'est envoyé nulle part. Pensez aussi à verrouiller votre téléphone." }));
+    var msg = h("p", { class: "msg-erreur", role: "status" });
+    var dl = h("select", { id: "s-delai" }, [[-1, "Rester connectée (jusqu'à la déconnexion)"], [0, "Dès que je quitte l'application"], [5, "Après 5 minutes"], [30, "Après 30 minutes"], [240, "Après 4 heures"]].map(function (x) { var o = h("option", { value: x[0], text: x[1] }); if (+VERR.delai === x[0]) o.selected = true; return o; }));
+    dl.addEventListener("change", function () { VERR.delai = +dl.value; verrSauver(); annoncer("Réglage enregistré."); });
+    var avecMdp = function (f) { var cA = $("s-ca"); if (!cA.value) { msg.textContent = "Saisissez d'abord votre mot de passe actuel."; annoncer(msg.textContent); cA.focus(); return; } verifierCode(cA.value).then(function (ok) { if (!ok) { msg.textContent = "Mot de passe actuel incorrect."; annoncer(msg.textContent); cA.focus(); return; } f(); }); };
+    var bioBtn = h("button", { type: "button", class: "full", hidden: true, text: VERR.bio ? "Désactiver l'empreinte" : "Activer la connexion par empreinte", onclick: function () {
+      if (VERR.bio) { VERR.bio = ""; verrSauver(); cvFocus = "sec-h"; rendre(); annoncer("Empreinte désactivée."); return; }
+      bioEnregistrer().then(function () { cvFocus = "sec-h"; rendre(); annoncer("Empreinte activée. Vous pourrez l'utiliser sur l'écran de connexion."); }).catch(function () { annoncer("L'empreinte n'a pas pu être activée sur ce téléphone."); });
+    } });
+    bioDispo().then(function (ok) { if (ok || VERR.bio) bioBtn.hidden = false; });
+    enfants.push(h("dl", { class: "infos", style: "margin-bottom:14px" }, [h("dt", { text: "Compte" }), h("dd", { text: VERR.mail || "Code de connexion" }), h("dt", { text: "Empreinte" }), h("dd", { text: VERR.bio ? "Activée" : "Non activée" })]),
+      h("div", { class: "field" }, [h("label", { for: "s-delai", text: "Redemander le mot de passe" }), dl]),
+      h("div", { class: "boutons", style: "margin:12px 0" }, [bioBtn]),
+      h("h3", { text: "Changer le mot de passe" }),
+      h("div", { class: "champs deux" }, [champMdp("s-ca", "Mot de passe actuel", "current-password"), champMdp("s-cn", "Nouveau mot de passe (8 caractères minimum)", "new-password")]), msg,
+      h("button", { type: "button", class: "primary full", style: "margin-top:12px", text: "Changer le mot de passe", onclick: function () { var cN = $("s-cn"); if (!mdpValide(cN.value)) { msg.textContent = "Le nouveau mot de passe doit contenir au moins 8 caractères."; annoncer(msg.textContent); cN.focus(); return; } avecMdp(function () { definirCode(cN.value).then(function () { verrSauver(); $("s-ca").value = cN.value = ""; msg.textContent = "Mot de passe changé."; annoncer("Mot de passe changé."); }); }); } }),
+      h("p", { class: "muted petit", style: "margin:12px 0 0", text: "Votre mot de passe est enregistré sous forme chiffrée sur ce téléphone et n'est envoyé nulle part. Pensez aussi à verrouiller votre téléphone." }));
     return h("section", { class: "carte", "aria-labelledby": "sec-h" }, [h("h2", { id: "sec-h", tabindex: "-1", text: "Connexion et sécurité" })].concat(enfants));
   }
 
@@ -1469,7 +1374,7 @@
     ecrireLS(CLE_PROFIL, JSON.stringify(PROFIL)); if (versCV) cvSauver();
   }
   syncIdentite(false);
-  function ecranProfil() {
+  function ecranProfilInfos() {
     var out = [];
     var champP = function (k, label, type, auto, aide) {
       var el = h("input", { id: "pr-" + k, type: type || "text", autocomplete: auto || "off" }); el.value = PROFIL[k] || "";
@@ -1486,9 +1391,254 @@
       champP("metier", "Métier recherché", "text", "off", "Il préremplit la recherche d'offres."),
       (function () { var el = h("input", { id: "pr-titre", type: "text" }); el.value = CV.titre || ""; el.addEventListener("change", function () { CV.titre = el.value.trim(); cvSauver(); annoncer("Titre du CV enregistré."); }); return h("div", { class: "field" }, [h("label", { for: "pr-titre", text: "Titre de mon CV" }), el]); })()])]));
     out.push(carte("Mon CV vitrine", [h("p", { style: "margin:0 0 12px", text: cvVide() ? "Pas encore de CV vitrine. Créez-le ou importez un CV existant : l'application l'adaptera à chaque offre." : CV.experiences.length + " expérience(s) et " + CV.formations.length + " formation(s). C'est la base de vos CV adaptés et de vos lettres." }), h("a", { class: "bouton primary", href: "#cv", text: cvVide() ? "Créer mon CV vitrine" : "Voir ou modifier mon CV vitrine" })]));
-    out.push(carteSecurite());
-    return { titre: "Mon profil", onglet: "accueil", retour: true, contenu: out };
+    return { titre: "Mes informations", onglet: "profil", retour: true, contenu: out };
   }
+
+  /* ================= Nouveau design : illustrations ================= */
+  var ILL = {
+    bureau: '<svg viewBox="0 0 240 150" aria-hidden="true"><ellipse cx="120" cy="140" rx="110" ry="8" fill="#c7d0f7"/><path d="M0 120 Q60 100 120 118 T240 112 V150 H0z" fill="#8ea0f0" opacity=".45"/><rect x="40" y="114" width="170" height="8" rx="3" fill="#d9b48a"/><rect x="86" y="58" width="78" height="50" rx="5" fill="#1d2440"/><rect x="91" y="63" width="68" height="40" rx="3" fill="#2f3b6b"/><path d="M76 108h98l8 8H68z" fill="#3a4266"/><rect x="58" y="96" width="18" height="18" rx="4" fill="#f6f1e9"/><path d="M76 101h5a4 4 0 0 1 0 8h-5" fill="none" stroke="#f6f1e9" stroke-width="3"/><rect x="180" y="98" width="16" height="16" rx="3" fill="#e9e4dc"/><path d="M188 98c-14-10-12-30-2-40 2 14 10 22 2 40zM188 98c10-12 24-12 30-6-12 0-20 4-30 6zM188 98c-6-14-20-18-28-12 10 2 18 6 28 12z" fill="#3f9d5a"/></svg>',
+    cible: '<svg viewBox="0 0 200 140" aria-hidden="true"><ellipse cx="96" cy="130" rx="70" ry="7" fill="#c7d0f7"/><path d="M38 96c-10-20 6-40 22-34-8 10-6 22-22 34zM150 100c18-14 14-36-2-38 4 12 0 24 2 38z" fill="#b9c6fb"/><circle cx="96" cy="72" r="50" fill="#fff" stroke="#2440b8" stroke-width="8"/><circle cx="96" cy="72" r="34" fill="#2440b8"/><circle cx="96" cy="72" r="22" fill="#fff"/><circle cx="96" cy="72" r="10" fill="#2440b8"/><path d="M98 70 L158 20" stroke="#172a86" stroke-width="5" stroke-linecap="round"/><path d="M150 14l16-6-4 18z" fill="#2440b8"/><path d="M158 20l10 4M154 24l8 8" stroke="#2440b8" stroke-width="4" stroke-linecap="round"/></svg>',
+    compte: '<svg viewBox="0 0 200 140" aria-hidden="true"><circle cx="100" cy="68" r="58" fill="#e1e7ff"/><circle cx="92" cy="54" r="20" fill="#172a86"/><path d="M56 112c4-24 20-36 36-36s32 12 36 36z" fill="#172a86"/><circle cx="136" cy="92" r="20" fill="#fff"/><path d="M136 80v24M124 92h24" stroke="#172a86" stroke-width="6" stroke-linecap="round"/></svg>',
+    casque: '<svg viewBox="0 0 200 140" aria-hidden="true"><circle cx="100" cy="70" r="62" fill="#e1e7ff"/><path d="M58 82V70a42 42 0 0 1 84 0v12" fill="none" stroke="#172a86" stroke-width="10" stroke-linecap="round"/><rect x="46" y="74" width="24" height="38" rx="10" fill="#2440b8"/><rect x="130" y="74" width="24" height="38" rx="10" fill="#2440b8"/><path d="M142 110c0 14-14 20-30 20" fill="none" stroke="#172a86" stroke-width="5" stroke-linecap="round"/><rect x="98" y="124" width="16" height="10" rx="5" fill="#172a86"/></svg>',
+    trophee: '<svg viewBox="0 0 220 150" aria-hidden="true"><g fill="#6d8bff"><rect x="30" y="30" width="6" height="12" rx="2" transform="rotate(20 33 36)"/><rect x="180" y="24" width="6" height="12" rx="2" transform="rotate(-30 183 30)"/><circle cx="52" cy="70" r="4"/><circle cx="170" cy="72" r="4"/></g><g fill="#f2a900"><rect x="62" y="18" width="5" height="10" rx="2" transform="rotate(-25 64 23)"/><rect x="156" y="46" width="5" height="10" rx="2" transform="rotate(35 158 51)"/><circle cx="40" cy="104" r="3"/><circle cx="186" cy="100" r="3"/></g><g fill="#ec4899"><circle cx="78" cy="44" r="3"/><circle cx="146" cy="20" r="3"/></g><path d="M78 30h64v28a32 32 0 0 1-64 0z" fill="#f5b70a"/><path d="M78 38H62c0 18 8 26 22 28M142 38h16c0 18-8 26-22 28" fill="none" stroke="#f5b70a" stroke-width="7"/><path d="M90 34h10v32a14 14 0 0 1-10-8z" fill="#ffd862"/><rect x="102" y="88" width="16" height="18" fill="#d99a06"/><rect x="84" y="106" width="52" height="14" rx="4" fill="#f5b70a"/><rect x="76" y="120" width="68" height="10" rx="4" fill="#172a86"/></svg>',
+    immeuble: '<svg viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="12" fill="var(--soft)"/><rect x="11" y="14" width="16" height="24" rx="2" fill="#4c63d2"/><rect x="25" y="20" width="13" height="18" rx="2" fill="#2440b8"/><g fill="#dbe3ff"><rect x="14" y="17" width="3" height="3"/><rect x="20" y="17" width="3" height="3"/><rect x="14" y="23" width="3" height="3"/><rect x="20" y="23" width="3" height="3"/><rect x="14" y="29" width="3" height="3"/><rect x="20" y="29" width="3" height="3"/><rect x="28" y="24" width="3" height="3"/><rect x="33" y="24" width="3" height="3"/><rect x="28" y="30" width="3" height="3"/><rect x="33" y="30" width="3" height="3"/></g><rect x="8" y="38" width="32" height="2" rx="1" fill="#94a3d8"/></svg>',
+    logo: '<svg viewBox="0 0 40 40" aria-hidden="true"><rect x="4" y="11" width="32" height="23" rx="6" fill="#172a86"/><rect x="14" y="6" width="12" height="7" rx="3" fill="none" stroke="#172a86" stroke-width="3"/><rect x="4" y="19" width="32" height="3" fill="#6d8bff"/><rect x="17" y="17" width="6" height="7" rx="2" fill="#f2a900"/></svg>'
+  };
+  var ICO = {
+    loupe: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-4.3-4.3", micro: "M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5 11a7 7 0 0 0 14 0M12 18v3",
+    doc: "M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6", plus: "M12 5v14M5 12h14", mallette: "M3 8h18v12H3zM8 8V5h8v3M3 13h18",
+    bulle: "M4 5h16v11H8l-4 4zM8 10h8", calendrier: "M4 5h16v16H4zM8 3v4M16 3v4M4 10h16", trophee: "M8 4h8v5a4 4 0 0 1-8 0zM8 6H5c0 3 1 5 3 5M16 6h3c0 3-1 5-3 5M12 13v4M8 21h8M10 17h4",
+    chevron: "M9 6l6 6-6 6", user: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0", cadenas: "M6 11h12v10H6zM8 11V8a4 4 0 0 1 8 0v3",
+    reglage: "M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M14 4v4M8 10v4M16 16v4", bouclier: "M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z",
+    mail: "M3 5h18v14H3zM3 6l9 7 9-7", sortie: "M10 4H5v16h5M14 8l4 4-4 4M18 12H9", signet: "M6 3h12v18l-6-4-6 4z", oeil: "M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6",
+    filtre: "M4 6h16M7 12h10M10 18h4", graph: "M5 20V11M10 20V5M15 20v-7M20 20V9M3 20h18", entretien: "M12 3a8 8 0 0 0-8 8v4a3 3 0 0 0 3 3h1v-7H6M12 3a8 8 0 0 1 8 8v4a3 3 0 0 1-3 3h-1v-7h2"
+  };
+  function illu(nom, cls) { var s = h("span", { class: "illu " + (cls || ""), "aria-hidden": "true" }); s.innerHTML = ILL[nom]; return s; }
+  function ico(nom, cls) {
+    var s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("aria-hidden", "true"); s.setAttribute("fill", "none"); s.setAttribute("stroke", "currentColor"); s.setAttribute("stroke-width", "2"); s.setAttribute("stroke-linecap", "round"); s.setAttribute("stroke-linejoin", "round");
+    if (cls) s.setAttribute("class", cls);
+    var p = document.createElementNS("http://www.w3.org/2000/svg", "path"); p.setAttribute("d", ICO[nom]); s.appendChild(p); return s;
+  }
+  function anneau(pct, taille, couleur, texte, sous) {
+    var r = 42, c = 2 * Math.PI * r, w = h("span", { class: "anneau", style: "width:" + taille + "px;height:" + taille + "px", role: "img", "aria-label": texte + (sous ? " " + sous : "") });
+    w.innerHTML = '<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="' + r + '" fill="none" stroke="var(--soft)" stroke-width="10"/><circle cx="50" cy="50" r="' + r + '" fill="none" stroke="' + couleur + '" stroke-width="10" stroke-linecap="round" stroke-dasharray="' + (c * Math.max(0, Math.min(100, pct)) / 100).toFixed(1) + ' ' + c.toFixed(1) + '" transform="rotate(-90 50 50)"/></svg>';
+    w.appendChild(h("span", { class: "anneau-txt", "aria-hidden": "true" }, [h("strong", { text: texte }), sous ? h("small", { text: sous }) : null]));
+    return w;
+  }
+  function champMdp(id, label, auto) {
+    var inp = h("input", { id: id, type: "password", autocomplete: auto || "current-password" });
+    var oeil = h("button", { type: "button", class: "oeil", "aria-label": "Afficher le mot de passe", "aria-pressed": "false", onclick: function () { var v = inp.type === "password"; inp.type = v ? "text" : "password"; oeil.setAttribute("aria-pressed", v ? "true" : "false"); } }, [ico("oeil")]);
+    return h("div", { class: "field" }, [h("label", { for: id, text: label }), h("div", { class: "avec-oeil" }, [inp, oeil])]);
+  }
+  function semaineDe(d) { var x = enDate(d), j = (x.getDay() + 6) % 7; x.setDate(x.getDate() - j); return iso(x); }
+
+  /* ================= Comptes : présentation, inscription, connexion ================= */
+  function mdpValide(m) { return (m || "").length >= 8; }
+  function connecter() { VERR.connecte = true; VERR.derniere = Date.now(); verrSauver(); VERROUILLE = false; essais = 0; verrMode = "code"; }
+  function ecranIntro(apercu) {
+    var imp = h("input", { id: "intro-import", type: "file", accept: "application/json,.json", class: "sr-only" });
+    imp.addEventListener("change", function (e) { importer(e); setTimeout(function () { location.hash = "#inscription"; }, 400); });
+    return { titre: "Bienvenue", plein: true, retour: !!apercu, contenu: [h("div", { class: "intro" }, [
+      h("p", { class: "intro-marque" }, [illu("logo", "petit"), h("span", null, [h("strong", { text: APP_NOM }), h("small", { text: "Cherchez • Préparez • Réussissez" })])]),
+      h("h2", { class: "intro-titre", text: "Donnez un nouvel élan à votre carrière" }),
+      h("p", { class: "intro-texte", text: "Trouvez des offres, suivez vos candidatures, adaptez votre CV à chaque annonce et préparez vos entretiens." }),
+      illu("bureau", "grand"),
+      apercu ? h("a", { class: "bouton primary full", href: "#profil", text: "Retour à mon profil" }) : h("a", { class: "bouton primary full", href: "#inscription" }, [h("span", { text: "Créer mon compte" }), ico("chevron")]),
+      apercu ? null : h("label", { class: "bouton full", for: "intro-import" }, ["Restaurer une sauvegarde"]), apercu ? null : imp,
+      h("p", { class: "intro-legal" }, ["En poursuivant, vous acceptez nos ", h("a", { href: "#confidentialite", text: "conditions d'utilisation et notre politique de confidentialité" }), "."])])] };
+  }
+  function ecranInscription() {
+    var f = function (k, label, type, auto, val) { var el = h("input", { id: "i-" + k, type: type || "text", autocomplete: auto || "off" }); el.value = val || ""; return h("div", { class: "field" }, [h("label", { for: "i-" + k, text: label }), el]); };
+    var q = h("select", { id: "i-q" }, QUESTIONS.map(function (t) { return h("option", { value: t, text: t }); }));
+    var cgu = h("input", { id: "i-cgu", type: "checkbox" });
+    var msg = h("p", { id: "i-msg", class: "msg-erreur", role: "status" });
+    var err = function (t, el) { msg.textContent = t; annoncer(t); if (el) el.focus(); };
+    var envoyer = function (ev) {
+      ev.preventDefault();
+      var v = function (k) { return $("i-" + k).value.trim(); };
+      if (!v("prenom")) return err("Indiquez votre prénom.", $("i-prenom"));
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v("mail"))) return err("Indiquez une adresse e-mail valide.", $("i-mail"));
+      if (!mdpValide($("i-mdp").value)) return err("Le mot de passe doit contenir au moins 8 caractères.", $("i-mdp"));
+      if ($("i-mdp").value !== $("i-mdp2").value) return err("Les deux mots de passe ne sont pas identiques.", $("i-mdp2"));
+      if (normReponse(v("rep")).length < 2) return err("Indiquez la réponse à votre question de secours.", $("i-rep"));
+      if (!cgu.checked) return err("Acceptez les conditions d'utilisation pour continuer.", cgu);
+      PROFIL.prenom = v("prenom"); PROFIL.nom = [v("prenom"), v("nom")].filter(Boolean).join(" ") || PROFIL.nom; PROFIL.mail = v("mail"); if (v("metier")) PROFIL.metier = v("metier");
+      if (PROFIL.nom && PROFIL.nom.toLowerCase().indexOf(v("prenom").toLowerCase()) < 0 && v("nom")) PROFIL.nom = v("prenom") + " " + v("nom");
+      syncIdentite(true);
+      VERR = { actif: true, mail: v("mail").toLowerCase(), sel: "", hash: "", question: q.value, selR: b64(alea(16)), hashR: "", bio: "", delai: 30, connecte: true, derniere: Date.now() };
+      Promise.all([definirCode($("i-mdp").value), hacher(normReponse(v("rep")), VERR.selR).then(function (hs) { VERR.hashR = hs; })]).then(function () {
+        connecter(); ecrireLS(CLE_BIENV, "1"); location.hash = "#accueil"; rendre(true); annoncer("Compte créé. Bienvenue " + PROFIL.prenom + " !");
+      });
+    };
+    var nomSeul = PROFIL.nom && PROFIL.prenom && PROFIL.nom.indexOf(PROFIL.prenom) === 0 ? PROFIL.nom.slice(PROFIL.prenom.length).trim() : "";
+    return { titre: "Créer un compte", plein: true, retour: true, contenu: [h("form", { class: "auth", onsubmit: envoyer, novalidate: true }, [
+      illu("compte", "moyen"), h("h2", { class: "auth-titre", text: "Créer un compte" }), h("p", { class: "auth-sous", text: liste.length ? "Protégez vos candidatures avec votre compte." : "Rejoignez " + APP_NOM + "." }),
+      h("div", { class: "champs" }, [f("prenom", "Prénom", "text", "given-name", PROFIL.prenom), f("nom", "Nom", "text", "family-name", nomSeul), f("mail", "Adresse e-mail", "email", "email", PROFIL.mail),
+        champMdp("i-mdp", "Mot de passe (8 caractères minimum)", "new-password"), champMdp("i-mdp2", "Confirmer le mot de passe", "new-password"),
+        f("metier", "Métier recherché (facultatif)", "text", "off", PROFIL.metier),
+        h("fieldset", { class: "secours" }, [h("legend", { text: "Pour retrouver votre compte en cas d'oubli" }), h("div", { class: "field" }, [h("label", { for: "i-q", text: "Question de secours" }), q]), f("rep", "Votre réponse", "text", "off")])]),
+      h("label", { class: "check cgu", for: "i-cgu" }, [cgu, h("span", null, ["J'accepte les ", h("a", { href: "#confidentialite", text: "conditions d'utilisation et la politique de confidentialité" })])]),
+      msg, h("button", { type: "submit", class: "primary full", text: "Créer mon compte" }),
+      h("p", { class: "auth-pied muted petit", text: "Votre compte et vos données restent sur ce téléphone. Rien n'est envoyé sur internet." })])] };
+  }
+  function ecranVerrou() {
+    if (verrMode === "oubli") return ecranOubli();
+    var im = h("input", { id: "v-mail", type: "email", autocomplete: "username" }); im.value = VERR.mail || "";
+    var champ = champMdp("v-code", VERR.mail ? "Mot de passe" : "Mot de passe ou code", "current-password");
+    var reste = h("input", { id: "v-reste", type: "checkbox" }); reste.checked = VERR.delai === -1;
+    var msg = h("p", { id: "v-msg", class: "msg-erreur", role: "status" });
+    var valider = function (ev) {
+      if (ev) ev.preventDefault();
+      var ic = $("v-code"), att = bloqueJusqua - Date.now();
+      if (att > 0) { msg.textContent = "Trop d'essais. Réessayez dans " + Math.ceil(att / 1000) + " secondes."; return; }
+      if (VERR.mail && im.value.trim().toLowerCase() !== VERR.mail) { msg.textContent = "Cette adresse e-mail ne correspond pas au compte de ce téléphone."; annoncer(msg.textContent); im.focus(); return; }
+      if (!ic.value) { msg.textContent = "Saisissez votre mot de passe."; ic.focus(); return; }
+      verifierCode(ic.value).then(function (ok) {
+        if (ok) { if (reste.checked) VERR.delai = -1; else if (VERR.delai === -1) VERR.delai = 30; connecter(); rendre(true); annoncer("Bienvenue" + (PROFIL.prenom ? " " + PROFIL.prenom : "") + "."); return; }
+        essais++; ic.value = ""; ic.focus();
+        if (essais >= 5) { bloqueJusqua = Date.now() + 30000 * Math.pow(2, essais - 5); msg.textContent = "Mot de passe incorrect. Trop d'essais : attendez " + Math.round((bloqueJusqua - Date.now()) / 1000) + " secondes."; }
+        else msg.textContent = "Mot de passe incorrect. Il vous reste " + (5 - essais) + " essai(s) avant une pause.";
+        annoncer(msg.textContent);
+      });
+    };
+    if (!cvFocus) cvFocus = VERR.mail && !im.value ? "v-mail" : "v-code";
+    return { titre: "Connexion", plein: true, verrou: true, contenu: [h("form", { class: "auth", onsubmit: valider, novalidate: true }, [
+      illu("cible", "moyen"), h("h2", { class: "auth-titre", text: "Connexion" }), h("p", { class: "auth-sous", text: "Accédez à votre espace personnel" + (PROFIL.prenom ? ", " + PROFIL.prenom : "") + "." }),
+      h("div", { class: "champs" }, [VERR.mail ? h("div", { class: "field" }, [h("label", { for: "v-mail", text: "Adresse e-mail" }), im]) : null, champ]),
+      h("p", { class: "auth-droite" }, [h("button", { type: "button", class: "lien-texte", text: "Mot de passe oublié ?", onclick: function () { verrMode = "oubli"; cvFocus = "v-rep"; rendre(); } })]),
+      h("label", { class: "check", for: "v-reste" }, [reste, "Rester connectée sur ce téléphone"]),
+      msg, h("button", { type: "submit", class: "primary full", text: "Se connecter" }),
+      VERR.bio ? h("div", { class: "ou", "aria-hidden": "true" }, [h("span", { text: "ou" })]) : null,
+      VERR.bio ? h("button", { type: "button", class: "full", text: "Se connecter avec mon empreinte", onclick: function () {
+        bioVerifier().then(function (ok) { if (ok) { connecter(); rendre(true); annoncer("Bienvenue" + (PROFIL.prenom ? " " + PROFIL.prenom : "") + "."); } else annoncer("Empreinte non reconnue. Utilisez votre mot de passe."); }).catch(function () { annoncer("Empreinte annulée ou indisponible. Utilisez votre mot de passe."); });
+      } }) : null])] };
+  }
+  function ecranOubli() {
+    var ir = h("input", { id: "v-rep", type: "text", autocomplete: "off" });
+    var m2 = h("p", { class: "msg-erreur", role: "status" });
+    return { titre: "Mot de passe oublié", plein: true, verrou: true, contenu: [h("form", { class: "auth", novalidate: true, onsubmit: function (ev) {
+        ev.preventDefault();
+        var n1 = $("v-n1"), n2 = $("v-n2");
+        if (!mdpValide(n1.value)) { m2.textContent = "Le nouveau mot de passe doit contenir au moins 8 caractères."; annoncer(m2.textContent); n1.focus(); return; }
+        if (n1.value !== n2.value) { m2.textContent = "Les deux mots de passe ne sont pas identiques."; annoncer(m2.textContent); n2.focus(); return; }
+        hacher(normReponse(ir.value), VERR.selR).then(function (hs) {
+          if (hs !== VERR.hashR) { m2.textContent = "Réponse incorrecte."; annoncer(m2.textContent); ir.focus(); return; }
+          definirCode(n1.value).then(function () { connecter(); rendre(true); annoncer("Nouveau mot de passe enregistré. Vous êtes connectée."); });
+        });
+      } }, [illu("cible", "moyen"), h("h2", { class: "auth-titre", text: "Mot de passe oublié" }), h("p", { class: "auth-sous", text: VERR.question || "Question de secours" }),
+        h("div", { class: "champs" }, [h("div", { class: "field" }, [h("label", { for: "v-rep", text: "Votre réponse" }), ir]), champMdp("v-n1", "Nouveau mot de passe (8 caractères minimum)", "new-password"), champMdp("v-n2", "Confirmer le nouveau mot de passe", "new-password")]),
+        m2, h("button", { type: "submit", class: "primary full", text: "Changer mon mot de passe" }),
+        h("button", { type: "button", class: "full", style: "margin-top:10px", text: "Retour à la connexion", onclick: function () { verrMode = "code"; rendre(true); } }),
+        h("details", { class: "dernier-recours" }, [h("summary", { text: "Je ne me souviens plus de la réponse" }),
+          h("p", { class: "petit", text: "Dernier recours : effacer toutes les données de l'application sur ce téléphone, puis restaurer une sauvegarde." }),
+          h("button", { type: "button", class: "danger full", text: "Effacer toutes mes données", onclick: function () {
+            if (!window.confirm("Effacer définitivement toutes les données de l'application sur ce téléphone ?")) return;
+            if (!window.confirm("Dernière confirmation : vos candidatures, votre CV et vos lettres seront supprimés. Continuer ?")) return;
+            try { Object.keys(localStorage).filter(function (k) { return k.indexOf("suivi-candidatures-valerie") === 0; }).forEach(function (k) { localStorage.removeItem(k); }); } catch (x) {}
+            location.hash = "#accueil"; location.reload();
+          } })])])] };
+  }
+
+  /* ================= Accueil ================= */
+  function ecranAccueilV2() {
+    var envoyees = liste.filter(function (c) { return !!c.envoyee; }), sem = semaineDe(iso(aujourdHui()));
+    var cetteSemaine = envoyees.filter(function (c) { return semaineDe(c.envoyee) === sem; }).length;
+    var obj = Math.max(1, +REG.objectif || 5), pct = Math.min(100, Math.round(100 * cetteSemaine / obj));
+    var reponses = liste.filter(function (c) { return REPONSES.indexOf(c.statut) >= 0; }).length;
+    var entretiens = liste.filter(function (c) { return c.statut === "Entretien" || (c.entretien && enDate(c.entretien) >= aujourdHui()); }).length;
+    var dues = liste.filter(relanceDue);
+    var msgP = pct >= 100 ? "Objectif atteint, félicitations !" : pct >= 75 ? "Félicitations !" : pct >= 40 ? "Bon rythme, continuez !" : cetteSemaine ? "C'est parti !" : "Lancez votre semaine !";
+    var out = [];
+    out.push(h("section", { class: "hero", "aria-labelledby": "hero-t" }, [h("div", null, [h("h2", { id: "hero-t", text: "Bonjour" + (PROFIL.prenom ? " " + PROFIL.prenom.split(" ")[0] : "") + " ! 👋" }), h("p", { text: "Prête à décrocher votre prochain emploi ?" })]), illu("bureau", "hero-illu")]));
+    out.push(h("a", { class: "carte progression-carte", href: "#stats", "aria-label": "Votre progression cette semaine : " + pct + " %, " + cetteSemaine + " candidature(s) envoyée(s) sur un objectif de " + obj + ". " + msgP + " Voir les statistiques." }, [
+      anneau(pct, 92, "var(--brand-2)", pct + " %"), h("span", { class: "pg-txt", "aria-hidden": "true" }, [h("span", { class: "muted", text: "Votre progression" }), h("strong", { class: pct >= 75 ? "ok" : "", text: msgP }), h("small", { class: "muted", text: cetteSemaine + " envoyée(s) sur " + obj + " cette semaine" })]), ico("chevron", "chev")]));
+    var tuile = function (n, label, icon, coul, href) { return h("li", null, [h("a", { class: "tuile", href: href, style: "--tc:" + coul }, [ico(icon), h("strong", { text: String(n) }), h("span", { text: label })])]); };
+    out.push(h("ul", { class: "tuiles", "aria-label": "Chiffres clés" }, [tuile(liste.length, "Candidatures", "mallette", "#2440b8", "#candidatures"), tuile(reponses, "Réponses", "bulle", "#16a34a", "#stats"), tuile(entretiens, "Entretiens", "calendrier", "#ea8a0c", "#candidatures"), tuile("+" + cetteSemaine, "Cette semaine", "trophee", "#d99a06", "#stats")]));
+    if (dues.length || GM.propositions.length) out.push(h("a", { class: "alert lien-alerte", href: dues.length ? "#afaire" : "#emails" }, [h("strong", { text: dues.length ? (dues.length > 1 ? dues.length + " relances à faire aujourd'hui" : "1 relance à faire aujourd'hui") : GM.propositions.length + " réponse(s) reçue(s) par e-mail" }), " : voir"]));
+    out.push(h("div", { class: "entete-section" }, [h("h2", { text: "Accès rapide" }), h("a", { href: "#afaire", class: "lien-voir" }, ["Tout voir ", ico("chevron")])]));
+    var acces = function (href, icon, txt) { return h("li", null, [h("a", { class: "acces", href: href }, [h("span", { class: "acces-ico" }, [ico(icon)]), h("span", { text: txt })])]); };
+    out.push(h("ul", { class: "acces-grille" }, [acces("#offres", "loupe", "Rechercher des offres"), acces("#entrainement", "entretien", "Simuler un entretien"), acces("#cv", "doc", "Mon CV"), acces("#ajouter", "plus", "Ajouter une candidature")]));
+    var dSauv = lireLS(CLE_SAUV);
+    if (liste.length && (!dSauv || ecart(dSauv, iso(aujourdHui())) > 7)) out.push(h("div", { class: "alert", role: "note" }, [h("strong", { text: dSauv ? "Dernière sauvegarde il y a plus d'une semaine. " : "Aucune sauvegarde pour l'instant. " }), h("button", { type: "button", class: "lien-texte", text: "Faire une sauvegarde", onclick: function () { sauvegarder(); } })]));
+    return { titre: "Accueil", page: "accueil", onglet: "accueil", contenu: out };
+  }
+
+  /* ================= Suivi ================= */
+  var FILTRE_SUIVI = "toutes", RECH_SUIVI = "";
+  var GROUPES = { toutes: null, cours: ["À chercher", "Prête à envoyer", "Envoyée", "Relancée"], entretien: ["Entretien", "Offre reçue"], terminees: ["Refusée", "Abandonnée"] };
+  function carteCand(c) {
+    var d = c.envoyee || c.preparee;
+    return h("li", null, [h("a", { class: "cand2", href: "#fiche-" + c.id }, [illu("immeuble", "c-ico"), h("span", { class: "c-corps" }, [h("strong", { class: "c-poste", text: c.poste || "Poste à préciser" }), h("span", { class: "c-ent", text: c.entreprise + (c.lieu ? " • " + c.lieu : "") }), h("span", { class: "c-bas" }, [h("span", { class: "badge " + clsStatut(c.statut), text: c.statut }), d ? h("span", { class: "c-date", text: lisible(d) }) : null])]), ico("chevron", "chev")])]);
+  }
+  function clsStatut(s) { return { "À chercher": "s-chercher", "Prête à envoyer": "s-prete", "Envoyée": "s-envoyee", "Relancée": "s-relancee", "Entretien": "s-entretien", "Offre reçue": "s-offre", "Refusée": "s-refusee", "Abandonnée": "s-abandon" }[s] || "s-chercher"; }
+  function ecranSuivi() {
+    var ul = h("ul", { class: "liste-cand2", id: "liste-suivi", "aria-label": "Candidatures" });
+    var chips = h("div", { class: "pastilles", role: "group", "aria-label": "Filtrer les candidatures" });
+    var rech = h("input", { id: "suivi-rech", type: "search", placeholder: "Entreprise, poste, lieu…", value: RECH_SUIVI, "aria-label": "Rechercher une candidature" });
+    var maj = function (annonce) {
+      var t = RECH_SUIVI.toLowerCase(), g = GROUPES[FILTRE_SUIVI];
+      var r = liste.filter(function (c) { return (!g || g.indexOf(c.statut) >= 0) && (!t || [c.entreprise, c.poste, c.lieu].join(" ").toLowerCase().indexOf(t) >= 0); });
+      r.sort(function (a, b) { return cleAction(a) < cleAction(b) ? -1 : cleAction(a) > cleAction(b) ? 1 : 0; });
+      ul.innerHTML = ""; r.forEach(function (c) { ul.appendChild(carteCand(c)); });
+      if (!r.length) ul.appendChild(h("li", { class: "vide", text: liste.length ? "Aucune candidature dans ce filtre." : "Aucune candidature pour l'instant. Ajoutez la première !" }));
+      chips.innerHTML = "";
+      [["toutes", "Toutes"], ["cours", "En cours"], ["entretien", "Entretien"], ["terminees", "Terminées"]].forEach(function (x) {
+        var n = liste.filter(function (c) { return !GROUPES[x[0]] || GROUPES[x[0]].indexOf(c.statut) >= 0; }).length;
+        chips.appendChild(h("button", { type: "button", class: "pastille", "aria-pressed": FILTRE_SUIVI === x[0] ? "true" : "false", text: x[1] + " (" + n + ")", onclick: function () { FILTRE_SUIVI = x[0]; maj(true); } }));
+      });
+      if (annonce) annoncer(r.length + " candidature(s).");
+    };
+    rech.addEventListener("input", function () { RECH_SUIVI = rech.value.trim(); maj(false); });
+    maj(false);
+    return { titre: "Mes candidatures", onglet: "candidatures", contenu: [h("div", { class: "recherche" }, [ico("loupe"), rech]), chips, ul, h("a", { class: "bouton primary full gros", href: "#ajouter" }, [ico("plus"), h("span", { text: "Ajouter une candidature" })])] };
+  }
+
+  /* ================= Statistiques ================= */
+  function ecranStats() {
+    var envoyees = liste.filter(function (c) { return !!c.envoyee; });
+    var repondues = envoyees.filter(function (c) { return REPONSES.indexOf(c.statut) >= 0; });
+    var taux = envoyees.length ? Math.round(100 * repondues.length / envoyees.length) : 0;
+    var delais = []; repondues.forEach(function (c) { var hh = c.historique.slice().reverse().find(function (e) { return REPONSES.some(function (r) { return e.texte.indexOf("→ " + r) >= 0; }); }); if (hh && hh.date >= c.envoyee) delais.push(ecart(c.envoyee, hh.date)); });
+    var moy = delais.length ? Math.round(delais.reduce(function (a, b) { return a + b; }, 0) / delais.length) : null;
+    var sims = []; liste.forEach(function (c) { (c.simulations || []).forEach(function (s) { sims.push(s); }); });
+    var scores = sims.map(function (s) { return s.score != null ? s.score : s.points; }).filter(function (x) { return x != null; });
+    var out = [];
+    var k = function (v, l) { return h("li", null, [h("strong", { text: String(v) }), h("span", { text: l })]); };
+    out.push(h("ul", { class: "kpis", "aria-label": "Chiffres clés" }, [k(liste.length, "candidatures"), k(envoyees.length, "envoyées"), k(repondues.length, "réponses"), k(taux + " %", "taux de réponse"), k(moy == null ? "—" : moy + " j", "délai de réponse"), k(sims.length, "simulations")]));
+    // 8 dernières semaines
+    var sems = [], d0 = enDate(semaineDe(iso(aujourdHui())));
+    for (var i = 7; i >= 0; i--) { var dd = new Date(d0); dd.setDate(dd.getDate() - 7 * i); sems.push(iso(dd)); }
+    var val = sems.map(function (s) { return envoyees.filter(function (c) { return semaineDe(c.envoyee) === s; }).length; });
+    var max = Math.max(1, Math.max.apply(null, val));
+    var lab = function (s) { var x = enDate(s); return x.getDate() + "/" + (x.getMonth() + 1); };
+    var svg = '<svg viewBox="0 0 320 150" aria-hidden="true" class="graph">' + val.map(function (v, j) { var hh = Math.round(100 * v / max), x = 14 + j * 38; return '<rect x="' + x + '" y="' + (115 - hh) + '" width="24" height="' + Math.max(hh, 2) + '" rx="6" fill="' + (j === 7 ? "var(--brand-2)" : "var(--accent)") + '" opacity="' + (j === 7 ? 1 : .55) + '"/><text x="' + (x + 12) + '" y="' + (109 - hh) + '" text-anchor="middle" font-size="11" fill="currentColor">' + (v || "") + '</text><text x="' + (x + 12) + '" y="134" text-anchor="middle" font-size="10" fill="currentColor" opacity=".7">' + lab(sems[j]) + '</text>'; }).join("") + '</svg>';
+    var g = h("div", { class: "graph-wrap" }); g.innerHTML = svg;
+    var tbl = h("table", { class: "donnees sr-only" }, [h("caption", { text: "Candidatures envoyées par semaine" }), h("thead", null, [h("tr", null, [h("th", { scope: "col", text: "Semaine du" }), h("th", { scope: "col", text: "Envoyées" })])]), h("tbody", null, sems.map(function (s, j) { return h("tr", null, [h("th", { scope: "row", text: lisible(s) }), h("td", { text: String(val[j]) })]); }))]);
+    out.push(carte("Envoyées par semaine", [g, tbl, h("p", { class: "muted petit", style: "margin:4px 0 0", text: "Objectif : " + (REG.objectif || 5) + " par semaine. Modifiable dans Profil, Réglages." })]));
+    var bars = h("ul", { class: "bars" });
+    STATUTS.forEach(function (s) { var n = liste.filter(function (c) { return c.statut === s; }).length; if (!n) return; bars.appendChild(h("li", { class: clsStatut(s) }, [h("span", { text: s }), h("span", { class: "bar", "aria-hidden": "true" }, [h("span", { style: "width:" + Math.round(100 * n / Math.max(1, liste.length)) + "%" })]), h("b", { text: String(n) })])); });
+    out.push(carte("Où en sont vos candidatures", [liste.length ? bars : h("p", { class: "vide", text: "Pas encore de candidature." })]));
+    out.push(carte("Entretiens d'entraînement", [h("p", { style: "margin:0 0 12px", text: sims.length ? sims.length + " simulation(s) faite(s)" + (scores.length ? ", score moyen : " + Math.round(scores.reduce(function (a, b) { return a + b; }, 0) / scores.length) + " sur 100." : ".") : "Aucune simulation pour l'instant." }), h("a", { class: "bouton primary", href: "#entrainement", text: "S'entraîner" })]));
+    return { titre: "Statistiques", onglet: "stats", contenu: out };
+  }
+
+  /* ================= Profil (menu) ================= */
+  function ecranProfilMenu() {
+    var init = ((PROFIL.prenom || "?").charAt(0) + ((PROFIL.nom || "").split(" ").slice(-1)[0] || "").charAt(0)).toUpperCase();
+    var item = function (href, icon, t, sous) { return h("li", null, [h("a", { class: "menu-item", href: href }, [h("span", { class: "acces-ico" }, [ico(icon)]), h("span", { class: "mi-txt" }, [h("strong", { text: t }), sous ? h("small", { text: sous }) : null]), ico("chevron", "chev")])]); };
+    return { titre: "Mon profil", onglet: "profil", contenu: [
+      h("section", { class: "carte profil-tete", "aria-label": "Mon compte" }, [h("span", { class: "avatar", "aria-hidden": "true", text: init }), h("span", null, [h("strong", { text: PROFIL.nom || PROFIL.prenom || "Mon compte" }), h("small", { class: "muted", text: VERR.mail || PROFIL.mail || "" })])]),
+      h("ul", { class: "menu carte", "aria-label": "Menu du profil" }, [
+        item("#profil-infos", "user", "Mes informations", "Coordonnées et métier recherché"),
+        item("#cv", "doc", "Mon CV vitrine", cvVide() ? "À créer" : CV.experiences.length + " expérience(s)"),
+        item("#profil-securite", "cadenas", "Connexion et sécurité", VERR.bio ? "Mot de passe et empreinte" : "Mot de passe"),
+        item("#reglages", "reglage", "Réglages", "Relances, notifications, sauvegarde"),
+        GM.clientId ? item("#emails", "mail", "Réponses par e-mail", "Gmail") : null,
+        item("#confidentialite", "bouclier", "Conditions et confidentialité"),
+        item("#bienvenue", "mallette", "Revoir la présentation")]),
+      h("button", { type: "button", class: "full deconnexion", onclick: function () { VERR.connecte = false; verrSauver(); VERROUILLE = true; verrMode = "code"; location.hash = "#accueil"; rendre(true); annoncer("Vous êtes déconnectée."); } }, [ico("sortie"), h("span", { text: "Se déconnecter" })])] };
+  }
+  function ecranSecurite() { return { titre: "Connexion et sécurité", onglet: "profil", retour: true, contenu: [carteSecurite()] }; }
 
   function ecranIntrouvable() { return { titre: "Introuvable", retour: true, onglet: "candidatures", contenu: [carte(null, [h("p", { text: "Cette candidature n'existe plus." }), h("a", { class: "bouton", href: "#candidatures", text: "Retour à la liste" })])] }; }
 
@@ -1683,11 +1833,18 @@
     });
     var selType = h("select", { id: "sim-type" }, TYPES.filter(function (t) { return t !== "Autre"; }).map(function (t, i) { return h("option", { value: String(TYPES.indexOf(t)), text: t }); }));
     var avert = BANQUE === BANQUE_DEFAUT ? h("div", { class: "alert", role: "note" }, ["Seules les questions de base sont disponibles. Importez le fichier de départ ou une sauvegarde (Réglages) pour avoir toutes les questions, les conseils et les exemples de réponse."]) : null;
-    return { titre: "Simulations d'entretien", onglet: "accueil", retour: true, contenu: [
+    var optSim = function (icon, t, sous, f) { return h("li", null, [h("button", { type: "button", class: "menu-item", onclick: f }, [h("span", { class: "acces-ico" }, [ico(icon)]), h("span", { class: "mi-txt" }, [h("strong", { text: t }), h("small", { text: sous })]), ico("chevron", "chev")])]); };
+    var iAutre = TYPES.indexOf("Autre");
+    return { titre: "Simulateur d'entretien", onglet: "accueil", retour: true, contenu: [
+      h("div", { class: "sim-hero" }, [illu("casque", "moyen"), h("p", { class: "sim-accroche", text: "Entraînez-vous comme dans un vrai entretien !" })]),
+      h("ul", { class: "menu carte", "aria-label": "Types d'entretien" }, [
+        optSim("bulle", "Entretien classique", "Questions générales", function () { location.hash = "#simulation-type-" + (iAutre >= 0 ? iAutre : 0); }),
+        optSim("mallette", "Entretien technique", "Selon votre métier", function () { var s0 = $("sim-type"); if (s0) { s0.focus(); s0.scrollIntoView({ block: "center" }); annoncer("Choisissez votre métier, puis Commencer."); } }),
+        optSim("doc", "Entretien personnalisé", "Avec une offre d'emploi", function () { var t0 = $("sim-h-cand"); if (t0) { t0.focus(); t0.scrollIntoView({ block: "start" }); } })]),
       avert,
       carte(null, [h("p", { style: "margin:0", text: "Entraînez-vous comme en vrai : une question à la fois, avec ce que le recruteur cherche, des conseils, un exemple de réponse, et un bilan à la fin. Les candidatures avec un entretien prévu sont en premier." })]),
-      h("section", { "aria-label": "Par candidature" }, [h("h2", { text: "Par candidature" }), ul]),
-      carte("Entraînement par type de poste", [h("div", { class: "field" }, [h("label", { for: "sim-type", text: "Type de poste" }), selType]),
+      h("section", { "aria-labelledby": "sim-h-cand" }, [h("h2", { id: "sim-h-cand", tabindex: "-1", text: "Entretien personnalisé : choisissez une offre" }), ul]),
+      carte("Entretien technique : votre métier", [h("div", { class: "field" }, [h("label", { for: "sim-type", text: "Type de poste" }), selType]),
         h("p", { style: "margin:12px 0 0" }, [h("button", { type: "button", class: "primary", text: "Commencer", onclick: function () { location.hash = "#simulation-type-" + selType.value; } })])])
     ].filter(Boolean) };
   }
@@ -1697,7 +1854,7 @@
     if (cle.indexOf("type-") === 0) { type = TYPES[+cle.slice(5)] || TYPES[0]; }
     else { c = trouver(cle); if (!c) return ecranIntrouvable(); type = c.type; }
     if (!SIM || SIM.cle !== cle) SIM = { cle: cle, phase: "intro", options: { n: "complet", chrono: false, voix: false }, questions: [], i: 0, rep: [], enregistre: false };
-    var nom = c ? c.entreprise : type;
+    var nom = c ? c.entreprise : (type === "Autre" ? "entretien classique" : type);
     var retourH = c ? "#fiche-" + c.id : "#entrainement";
 
     if (SIM.phase === "intro") {
@@ -1863,10 +2020,20 @@
         qq.exemple ? h("details", null, [h("summary", { text: "Exemple de réponse" }), h("p", { lang: qq.lang === "en" ? "en" : "fr", text: qq.exemple })]) : null
       ]));
     });
+    var score = ptsTot ? Math.round(100 * ptsOk / ptsTot) : SIM.questions.length ? Math.round(100 * (comptes["À l'aise"] + 0.5 * comptes["Moyen"]) / SIM.questions.length) : 0;
+    if (c && c.simulations && c.simulations[0] && c.simulations[0].score == null) { c.simulations[0].score = score; enregistrer(); }
+    var forts = SIM.questions.filter(function (qq, k) { var rr = SIM.rep[k]; return rr.niveau === "À l'aise" && (!qq.attendus || !qq.attendus.length || rr.coches.length >= qq.attendus.length / 2); }).slice(0, 3).map(function (qq) { return qq.titre || qq.q; });
+    var faibles = difficiles.slice(0, 3).map(function (qq) { return qq.titre || qq.q; });
+    var verdict = score >= 85 ? "Excellent !" : score >= 65 ? "Bien joué !" : score >= 40 ? "Bon début !" : "Continuez à vous entraîner !";
     var resume = (ptsTot ? "Points attendus abordés : " + ptsOk + " sur " + ptsTot + " (" + Math.round(100 * ptsOk / ptsTot) + " %). " : "") + SIM.questions.length + " questions : " + comptes["À l'aise"] + " à l'aise, " + comptes["Moyen"] + " moyen, " + comptes["À retravailler"] + " à retravailler" + (comptes[""] ? ", " + comptes[""] + " sans avis" : "") + ".";
     return { titre: "Bilan : " + nom, retour: true, onglet: "accueil", focus: "sim-titre", contenu: [
+      h("section", { class: "carte resultat", "aria-labelledby": "sim-titre" }, [illu("trophee", "moyen"), h("h2", { id: "sim-titre", tabindex: "-1", class: "verdict", text: verdict }), h("p", { class: "muted", style: "margin:0 0 10px", text: "Votre simulation est terminée." }),
+        anneau(score, 140, score >= 65 ? "#16a34a" : score >= 40 ? "#ea8a0c" : "#dc2626", String(score), "/100"),
+        forts.length ? h("div", { class: "forts" }, [h("h3", { text: "Vos points forts" }), h("ul", null, forts.map(function (t) { return h("li", { text: t }); }))]) : null,
+        faibles.length ? h("div", { class: "ameliorer" }, [h("h3", { text: "À améliorer" }), h("ul", null, faibles.map(function (t) { return h("li", { text: t }); }))]) : null,
+        h("a", { class: "bouton primary full", href: "#detail-questions", onclick: function (ev) { ev.preventDefault(); var t0 = $("sim-h-detail"); if (t0) { t0.focus(); t0.scrollIntoView({ block: "start" }); } } }, [h("span", { text: "Voir le détail" }), ico("chevron")])]),
       carte(null, [
-        h("h2", { id: "sim-titre", tabindex: "-1", text: "Bilan de la simulation" }),
+        h("h2", { text: "Bilan de la simulation" }),
         h("p", { style: "margin:0 0 8px", text: resume }),
         h("p", { class: "muted petit", style: "margin:0 0 12px", text: difficiles.length ? "Retravaillez d'abord les questions marquées « À retravailler » et « Moyen », puis refaites une simulation dans un ou deux jours." : "Très bien. Refaites une simulation la veille de l'entretien pour rester à l'aise." }),
         h("div", { class: "boutons" }, [
@@ -1877,7 +2044,7 @@
           h("a", { class: "bouton", href: retourH, text: c ? "Retour à la fiche" : "Terminer" })
         ])
       ]),
-      h("section", { "aria-label": "Détail des questions" }, [h("h2", { text: "Détail des questions" }), ul])
+      h("section", { "aria-labelledby": "sim-h-detail" }, [h("h2", { id: "sim-h-detail", tabindex: "-1", text: "Détail des questions" }), ul])
     ] };
   }
 
@@ -1891,9 +2058,15 @@
   function rendre(focusTitre) {
     arreterChrono(); if ("speechSynthesis" in window) { try { speechSynthesis.cancel(); } catch (x) {} }
     var hsh = (location.hash || "#accueil").slice(1), m, e;
-    if (VERROUILLE) e = ecranVerrou();
-    else if (hsh === "profil") e = ecranProfil();
-    else if (hsh === "bienvenue") e = ecranBienvenue();
+    if (!VERR.actif) e = hsh === "inscription" ? ecranInscription() : hsh === "confidentialite" ? ecranConfidentialite() : ecranIntro(false);
+    else if (VERROUILLE) e = ecranVerrou();
+    else if (hsh === "profil") e = ecranProfilMenu();
+    else if (hsh === "profil-infos") e = ecranProfilInfos();
+    else if (hsh === "profil-securite") e = ecranSecurite();
+    else if (hsh === "bienvenue" || hsh === "inscription") e = ecranIntro(true);
+    else if (hsh === "afaire") e = ecranAFaire();
+    else if (hsh === "stats") e = ecranStats();
+    else if (hsh === "offres-ajout") e = ecranOffres("ajout");
     else if ((m = hsh.match(/^fiche-(.+)$/))) e = ecranFiche(m[1]);
     else if ((m = hsh.match(/^modifier-(.+)$/))) e = ecranFormulaire(m[1]);
     else if ((m = hsh.match(/^relance-(.+)$/))) e = ecranRelance(m[1]);
@@ -1906,16 +2079,19 @@
     else if ((m = hsh.match(/^adapter-(.+)$/))) e = ecranAdapter(m[1]);
     else if ((m = hsh.match(/^imprimer-(cv|lettre)-(.+)$/))) e = ecranImprimer(m[1], m[2]);
     else if (hsh === "ajouter") e = ecranFormulaire(null);
-    else if (hsh === "candidatures") e = ecranListe();
+    else if (hsh === "candidatures") e = ecranSuivi();
     else if (hsh === "reglages") e = ecranReglages();
-    else e = doitAccueillir() ? ecranBienvenue() : ecranAccueil();
+    else e = ecranAccueilV2();
     routeCourante = hsh;
     var actif = document.activeElement && document.activeElement.id;
     var zone = $("ecran"); zone.innerHTML = ""; e.contenu.forEach(function (x) { if (x) zone.appendChild(x); });
     $("titre-ecran").textContent = e.titre;
     document.body.classList.toggle("impression", !!e.impression);
     document.body.classList.toggle("verrouille", !!e.verrou);
+    document.body.classList.toggle("p-accueil", e.page === "accueil");
+    document.body.classList.toggle("p-plein", !!e.plein);
     $("btn-retour").hidden = !e.retour || !!e.verrou;
+    $("cloche-pastille").hidden = !liste.filter(relanceDue).length;
     document.querySelectorAll(".tabbar a").forEach(function (a) { if (a.getAttribute("data-onglet") === e.onglet) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
     majCompteur();
     if (cvFocus && $(cvFocus)) { var cf = $(cvFocus); cvFocus = null; if (e.verrou) { cf.focus({ preventScroll: true }); window.scrollTo(0, 0); } else { cf.focus(); if (cf.scrollIntoView) cf.scrollIntoView({ block: "center" }); } }

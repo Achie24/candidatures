@@ -1,14 +1,14 @@
 {
-  "name": "Mes Candidatures",
-  "short_name": "Candidatures",
+  "name": "Ferval – Candidatures et entretiens",
+  "short_name": "Ferval",
   "description": "Trouvez des offres, suivez vos candidatures et vos relances, adaptez votre CV et votre lettre à chaque offre, entraînez-vous aux entretiens.",
   "lang": "fr",
   "start_url": "./index.html#accueil",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#0b1f3a",
-  "theme_color": "#0b1f3a",
+  "background_color": "#172a86",
+  "theme_color": "#172a86",
   "categories": [
     "productivity",
     "business"
