@@ -2,10 +2,13 @@
   "use strict";
 
   /* ================= Données et réglages ================= */
+  var APP_NOM = "Mes Candidatures"; /* nom provisoire : à changer ici, dans index.html (<title>, .marque) et manifest.webmanifest */
   var CLE = "suivi-candidatures-valerie-v1", CLE_SAUV = "suivi-candidatures-valerie-derniere-sauvegarde", CLE_REG = "suivi-candidatures-valerie-reglages", CLE_NOTIF = "suivi-candidatures-valerie-notif-jour";
   var CLE_PROFIL = "suivi-candidatures-valerie-profil";
-  var PROFIL = { nom: "", tel: "", mail: "" };
-  var TYPES = ["Contrôle de gestion", "Gestion financière", "Comptabilité fournisseurs", "Comptabilité cabinet", "Cash control", "Autre"];
+  var PROFIL = { prenom: "", nom: "", tel: "", mail: "", metier: "", ville: "" };
+  var TYPES_FINANCE = ["Contrôle de gestion", "Gestion financière", "Comptabilité fournisseurs", "Comptabilité cabinet", "Cash control", "Autre"];
+  var TYPES_GENERIQUES = ["Finance et comptabilité", "Commerce et vente", "Administratif et RH", "Informatique et numérique", "Santé et social", "Autre"];
+  var TYPES = TYPES_GENERIQUES.slice();
   var STATUTS = ["À chercher", "Prête à envoyer", "Envoyée", "Relancée", "Entretien", "Offre reçue", "Refusée", "Abandonnée"];
   var ACTIFS = ["Envoyée", "Relancée"], REPONSES = ["Entretien", "Offre reçue", "Refusée"], CLOS = ["Refusée", "Abandonnée"];
   var PRIOS = { "Haute": 0, "Normale": 1, "Basse": 2 };
@@ -14,7 +17,7 @@
 
 
   function nouvelId() { return "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
-  function vierge() { return { id: nouvelId(), entreprise: "", poste: "", type: "Contrôle de gestion", statut: "Prête à envoyer", priorite: "Normale", preparee: "", envoyee: "", relance: "", entretien: "", lieu: "", contrat: "", salaire: "", canal: "", contact: "", documents: "", url: "", points: "", notes: "", nbRelances: 0, historique: [], questions: [], simulations: [], offre: "", cvAdapte: null }; }
+  function vierge() { return { id: nouvelId(), entreprise: "", poste: "", type: TYPES[0], statut: "Prête à envoyer", priorite: "Normale", preparee: "", envoyee: "", relance: "", entretien: "", lieu: "", contrat: "", salaire: "", canal: "", contact: "", documents: "", url: "", points: "", notes: "", nbRelances: 0, historique: [], questions: [], simulations: [], offre: "", cvAdapte: null }; }
   function normaliser(c) { var v = vierge(); Object.keys(v).forEach(function (k) { if (c[k] == null) c[k] = v[k]; }); if (!Array.isArray(c.historique)) c.historique = []; if (!Array.isArray(c.questions)) c.questions = []; if (!Array.isArray(c.simulations)) c.simulations = []; return c; }
   function depart() { return []; }
   var stockageOk = true;
@@ -23,10 +26,13 @@
   function charger() { var b = lireLS(CLE); if (b) { try { var d = JSON.parse(b); if (Array.isArray(d)) return d.map(normaliser); } catch (e) {} } return depart(); }
   function enregistrer() { if (!ecrireLS(CLE, JSON.stringify(liste))) annoncer("Attention : l'enregistrement a échoué. Faites une sauvegarde depuis Réglages."); majCompteur(); }
 
-  var REG = { d1: 7, d2: 7, max: 2, heure: "09:00" };
+  var REG = { d1: 7, d2: 7, max: 2, heure: "09:00", types: null };
   try { var r0 = JSON.parse(lireLS(CLE_REG) || "null"); if (r0) Object.keys(REG).forEach(function (k) { if (r0[k] != null && r0[k] !== "") REG[k] = r0[k]; }); } catch (e) {}
   try { var p0 = JSON.parse(lireLS(CLE_PROFIL) || "null"); if (p0) Object.keys(PROFIL).forEach(function (k) { if (p0[k]) PROFIL[k] = p0[k]; }); } catch (e) {}
   var liste = charger(); ecrireLS(CLE, JSON.stringify(liste));
+  if (Array.isArray(REG.types) && REG.types.length) TYPES = REG.types.slice();
+  else if (liste.some(function (c) { return c.type !== "Autre" && TYPES_FINANCE.indexOf(c.type) >= 0; })) TYPES = TYPES_FINANCE.slice();
+  if (!PROFIL.prenom && PROFIL.nom) PROFIL.prenom = PROFIL.nom.split(" ")[0];
   if (navigator.storage && navigator.storage.persist) { try { navigator.storage.persist(); } catch (e) {} }
 
   /* ================= Outils ================= */
@@ -108,7 +114,8 @@
 
   /* ================= Petits composants ================= */
   function badge(statut) { return h("span", { class: "badge " + (CLS_STATUT[statut] || "s-chercher"), text: statut }); }
-  function typeTag(t) { return h("span", { class: "type " + (CLS_TYPE[t] || "t-autre"), text: t }); }
+  var CLS_ORDRE = ["t-cg", "t-gf", "t-cf", "t-cab", "t-cash", "t-autre"];
+  function typeTag(t) { var i = TYPES.indexOf(t); return h("span", { class: "type " + (CLS_TYPE[t] || (i >= 0 ? CLS_ORDRE[Math.min(i, 5)] : "t-autre")), text: t }); }
   function carte(titre, enfants, cls) { return h("section", { class: "carte " + (cls || ""), "aria-label": titre || null }, (titre ? [h("h2", { text: titre })] : []).concat(enfants)); }
   function lienCand(c) {
     var pa = prochaineAction(c);
@@ -143,7 +150,7 @@
     var taux = envoyees.length ? Math.round(100 * repondues.length / envoyees.length) : null;
     var nb = function (f) { return liste.filter(f).length; };
     var out = [];
-    var bonjour = h("p", { class: "muted", style: "margin:0 0 12px" }, ["Bonjour Valérie. Nous sommes le " + lisible(iso(aujourdHui())) + "."]);
+    var bonjour = h("p", { class: "muted", style: "margin:0 0 12px" }, ["Bonjour" + (PROFIL.prenom ? " " + PROFIL.prenom : "") + ". Nous sommes le " + lisible(iso(aujourdHui())) + "."]);
     out.push(bonjour);
     if (!liste.length) {
       out.push(carte("Bienvenue", [
@@ -198,8 +205,9 @@
       todo.push(h("div", { class: "carte todo", style: "--tc:" + b[1] + ";margin:0 0 12px" }, cont));
     });
     out.push(h("section", { "aria-label": "À faire" }, todo));
+    out.push(carte("Trouver des offres", [h("p", { style: "margin:0 0 12px", text: "Cherchez sur France Travail, Indeed, HelloWork, l'APEC, Welcome to the Jungle ou LinkedIn en un geste, puis ajoutez les annonces qui vous plaisent." }), h("a", { class: "bouton primary", href: "#offres", text: "Chercher des offres" })]));
     out.push(carte("Mon CV vitrine", [h("p", { style: "margin:0 0 12px", text: cvVide() ? "Créez ou importez votre CV vitrine : l'application l'adaptera ensuite à chaque offre, avec une lettre de motivation." : "Votre CV vitrine contient " + CV.experiences.length + " expérience(s). Ouvrez une candidature, puis « Adapter mon CV et ma lettre »." }), h("a", { class: "bouton primary", href: "#cv", text: cvVide() ? "Créer mon CV vitrine" : "Voir ou modifier mon CV vitrine" })]));
-    if (liste.length) out.push(carte("Réponses par e-mail", [h("p", { style: "margin:0 0 12px", text: GM.clientId ? "Retrouvez dans votre boîte Gmail les réponses des entreprises, puis validez-les en un geste." : "Reliez votre boîte Gmail pour retrouver les réponses des entreprises." }), h("a", { class: "bouton primary", href: "#emails", text: GM.clientId ? "Vérifier mes e-mails" : "Configurer Gmail" })]));
+    if (liste.length && GM.clientId) out.push(carte("Réponses par e-mail", [h("p", { style: "margin:0 0 12px", text: GM.clientId ? "Retrouvez dans votre boîte Gmail les réponses des entreprises, puis validez-les en un geste." : "Reliez votre boîte Gmail pour retrouver les réponses des entreprises." }), h("a", { class: "bouton primary", href: "#emails", text: GM.clientId ? "Vérifier mes e-mails" : "Configurer Gmail" })]));
     out.push(carte("Simulations d'entretien", [h("p", { style: "margin:0 0 12px", text: "Entraînez-vous aux questions des recruteurs, pour chaque poste où vous avez postulé." }), h("a", { class: "bouton primary", href: "#entrainement", text: "S'entraîner aux entretiens" })]));
 
     function barres(cles, champ, cls) {
@@ -449,16 +457,20 @@
     ]));
 
     var champP = function (k, label, type) {
-      var el = h("input", { id: "p-" + k, type: type || "text", value: PROFIL[k], autocomplete: k === "nom" ? "name" : k === "tel" ? "tel" : "email" });
-      el.addEventListener("change", function () { PROFIL[k] = el.value.trim(); ecrireLS(CLE_PROFIL, JSON.stringify(PROFIL)); annoncer("Signature enregistrée."); });
+      var el = h("input", { id: "p-" + k, type: type || "text", value: PROFIL[k], autocomplete: k === "nom" ? "name" : k === "prenom" ? "given-name" : k === "tel" ? "tel" : k === "mail" ? "email" : k === "ville" ? "address-level2" : "off" });
+      el.addEventListener("change", function () { PROFIL[k] = el.value.trim(); ecrireLS(CLE_PROFIL, JSON.stringify(PROFIL)); annoncer("Profil enregistré."); });
       return h("div", { class: "field" }, [h("label", { for: "p-" + k, text: label }), el]);
     };
-    out.push(carte("Signature des relances", [h("div", { class: "champs deux" }, [champP("nom", "Nom complet"), champP("tel", "Téléphone", "tel"), champP("mail", "E-mail", "email")])]));
+    out.push(carte("Mon profil", [h("div", { class: "champs deux" }, [champP("prenom", "Prénom"), champP("nom", "Nom complet"), champP("metier", "Métier recherché"), champP("ville", "Ville de recherche"), champP("tel", "Téléphone", "tel"), champP("mail", "E-mail", "email")]),
+      h("p", { class: "muted petit", style: "margin:8px 0 0", text: "Le nom, le téléphone et l'e-mail servent de signature dans les relances. Le métier et la ville préremplissent la recherche d'offres." })]));
+    var typesTa = h("textarea", { id: "r-types", rows: 6 }); typesTa.value = TYPES.join("\n");
+    typesTa.addEventListener("change", function () { var t = typesTa.value.split(/\r?\n/).map(function (x) { return x.trim(); }).filter(Boolean); if (t.indexOf("Autre") < 0) t.push("Autre"); TYPES = t; REG.types = t; ecrireLS(CLE_REG, JSON.stringify(REG)); typesTa.value = t.join("\n"); annoncer("Catégories enregistrées."); });
+    out.push(carte("Catégories de postes", [h("div", { class: "field" }, [h("label", { for: "r-types", text: "Une catégorie par ligne" }), typesTa]), h("p", { class: "muted petit", style: "margin:8px 0 0", text: "Elles servent à classer et filtrer vos candidatures. Les six premières ont chacune leur couleur." })]));
     var gmChamp = h("input", { id: "g-client", type: "text", value: GM.clientId, autocomplete: "off", spellcheck: "false", "aria-describedby": "g-aide" });
     gmChamp.addEventListener("change", function () { GM.clientId = gmChamp.value.trim(); gmSauver(); rendre(); annoncer(GM.clientId ? "Identifiant Google enregistré." : "Identifiant Google effacé."); });
-    out.push(carte("Réponses par e-mail (Gmail)", [
+    out.push(carte("Réponses par e-mail (Gmail, option avancée)", [
       h("div", { class: "field" }, [h("label", { for: "g-client", text: "Identifiant client Google" }), gmChamp]),
-      h("p", { id: "g-aide", class: "muted petit", style: "margin:8px 0 12px", text: "Il se termine par « .apps.googleusercontent.com ». Il est fourni une seule fois, lors de la configuration. L'accès à Gmail est en lecture seule." }),
+      h("p", { id: "g-aide", class: "muted petit", style: "margin:8px 0 12px", text: "Option réservée aux personnes qui ont créé leur propre accès Google. Il se termine par « .apps.googleusercontent.com ». L'accès à Gmail est en lecture seule." }),
       h("div", { class: "boutons" }, [
         GM.clientId ? h("a", { class: "bouton primary full", href: "#emails", text: "Vérifier mes e-mails" }) : null,
         gmJeton ? h("button", { type: "button", class: "full", text: "Se déconnecter de Gmail", onclick: function () { try { google.accounts.oauth2.revoke(gmJeton, function () {}); } catch (x) {} gmJeton = null; rendre(); annoncer("Déconnectée de Gmail."); } }) : null])
@@ -474,15 +486,13 @@
       ]),
       h("div", { class: "field", style: "margin-top:12px" }, [h("label", { for: "f-import", text: "Restaurer une sauvegarde (fichier .json)" }), imp])
     ]));
-    out.push(carte("À propos", [h("p", { class: "muted petit", style: "margin:0", text: "Suivi des candidatures de Valérie, version 3. Fonctionne sans connexion. Vos candidatures restent sur ce téléphone. Seule la vérification des e-mails se connecte à Google, directement depuis ce téléphone, en lecture seule." })]));
+    out.push(carte("À propos", [h("p", { class: "muted petit", style: "margin:0 0 8px", text: APP_NOM + ", version 4. Fonctionne sans connexion. Vos données restent sur ce téléphone : elles ne sont envoyées à aucun serveur." }), h("a", { href: "#confidentialite", text: "Confidentialité et mentions légales" })]));
     return { titre: "Réglages", onglet: "reglages", contenu: out };
   }
   /* ================= Réponses par e-mail (Gmail, lecture seule) ================= */
   var CLE_GMAIL = "suivi-candidatures-valerie-gmail";
   var GM = { clientId: "", vus: [], propositions: [], derniere: "" };
   try { var g0 = JSON.parse(lireLS(CLE_GMAIL) || "null"); if (g0) Object.keys(GM).forEach(function (k) { if (g0[k] != null) GM[k] = g0[k]; }); } catch (e) {}
-  var GM_CLIENT_DEFAUT = "888455351599-ai3krinaan40qddruakj0amhgf0jtet4.apps.googleusercontent.com";
-  if (!GM.clientId) GM.clientId = GM_CLIENT_DEFAUT;
   function gmSauver() { ecrireLS(CLE_GMAIL, JSON.stringify(GM)); }
   var gmJeton = null, gmExpire = 0, gmEnCours = false, gmMessage = "";
   var GM_API = "https://gmail.googleapis.com/gmail/v1/users/me/";
@@ -1138,6 +1148,133 @@
       h("div", { class: "carte no-print" }, [h("p", { class: "petit", style: "margin:0 0 12px", text: "Touchez le bouton, puis choisissez « Enregistrer au format PDF » comme imprimante." }), h("button", { type: "button", class: "primary full", text: "Imprimer ou enregistrer en PDF", onclick: function () { window.print(); } })]), doc] };
   }
 
+  /* ================= Recherche d'offres, partage, bienvenue, confidentialité ================= */
+  var CLE_RECH = "suivi-candidatures-valerie-recherche", CLE_BIENV = "suivi-candidatures-valerie-bienvenue";
+  var RECH = { q: "", l: "", c: "" };
+  try { var rq0 = JSON.parse(lireLS(CLE_RECH) || "null"); if (rq0) Object.keys(RECH).forEach(function (k) { if (rq0[k] != null) RECH[k] = rq0[k]; }); } catch (e) {}
+  if (!RECH.q) RECH.q = PROFIL.metier || ""; if (!RECH.l) RECH.l = PROFIL.ville || "";
+  var PARTAGE = null;
+  (function () {
+    try {
+      var p = new URLSearchParams(location.search), t = p.get("titre") || "", x = p.get("texte") || "", u = p.get("lien") || "";
+      if (t || x || u) {
+        if (!u) { var mu = x.match(/https?:\/\/\S+/); if (mu) { u = mu[0]; x = x.replace(u, "").trim(); } }
+        PARTAGE = { titre: t, texte: x, lien: u };
+        history.replaceState(null, "", location.pathname + "#offres");
+      }
+    } catch (e) {}
+  })();
+  var enc = encodeURIComponent;
+  var CONTRATS = ["", "CDI", "CDD", "Alternance", "Stage", "Intérim", "Freelance"];
+  var SITES = [
+    ["France Travail", "Toutes les offres publiques et partenaires", function (q, l, c) { return "https://candidat.francetravail.fr/offres/recherche?motsCles=" + enc([q, c].filter(Boolean).join(" ")) + "&offresPartenaires=true"; }],
+    ["Indeed", "Le plus grand nombre d'annonces", function (q, l, c) { return "https://fr.indeed.com/jobs?q=" + enc([q, c].filter(Boolean).join(" ")) + "&l=" + enc(l); }],
+    ["HelloWork", "Annonces françaises, tous secteurs", function (q, l, c) { return "https://www.hellowork.com/fr-fr/emploi/recherche.html?k=" + enc([q, c].filter(Boolean).join(" ")) + "&l=" + enc(l); }],
+    ["APEC", "Postes de cadres", function (q, l, c) { return "https://www.apec.fr/candidat/recherche-emploi.html/emploi?motsCles=" + enc([q, c, l].filter(Boolean).join(" ")); }],
+    ["Welcome to the Jungle", "Start-up et entreprises qui recrutent", function (q, l, c) { return "https://www.welcometothejungle.com/fr/jobs?query=" + enc([q, c].filter(Boolean).join(" ")) + "&aroundQuery=" + enc(l); }],
+    ["LinkedIn", "Offres et réseau professionnel", function (q, l, c) { return "https://www.linkedin.com/jobs/search/?keywords=" + enc([q, c].filter(Boolean).join(" ")) + "&location=" + enc(l); }],
+    ["Google", "Regroupe les annonces de nombreux sites", function (q, l, c) { return "https://www.google.com/search?q=" + enc([q, c, "emploi", l].filter(Boolean).join(" ")) + "&ibp=htl;jobs"; }]
+  ];
+  function siteDe(url) {
+    var u = (url || "").toLowerCase();
+    var t = [["francetravail", "France Travail"], ["indeed", "Indeed"], ["hellowork", "HelloWork"], ["apec", "APEC"], ["welcometothejungle", "Welcome to the Jungle"], ["linkedin", "LinkedIn"], ["google", "Google"], ["jobteaser", "JobTeaser"], ["monster", "Monster"], ["cadremploi", "Cadremploi"]];
+    for (var i = 0; i < t.length; i++) if (u.indexOf(t[i][0]) >= 0) return t[i][1];
+    return u ? "Site de l'entreprise ou autre" : "";
+  }
+  function devinerPoste(titre, texte) {
+    var t = (titre || "").split(/\s[-–|]\s/)[0].trim();
+    if (t && t.length <= 90) return t;
+    var l = (texte || "").split(/\r?\n/).map(function (x) { return x.trim(); }).filter(Boolean)[0] || "";
+    return l.length <= 90 ? l : "";
+  }
+  function devinerEntreprise(titre, texte) {
+    var p = (titre || "").split(/\s[-–|]\s/); if (p.length >= 3) return p[1].trim();
+    var m = (texte || "").match(/(?:^|\n)\s*(?:entreprise|soci[ée]t[ée]|employeur)\s*:\s*([^\n]{2,60})/i) || (texte || "").match(/\b([A-Z][\wÀ-ÿ&'.-]+(?:\s[A-Z][\wÀ-ÿ&'.-]+){0,3})\s+recrute\b/);
+    return m ? m[1].trim() : "";
+  }
+
+  function ecranOffres() {
+    var out = [];
+    var sauverRech = function () { ecrireLS(CLE_RECH, JSON.stringify(RECH)); };
+    var liens = h("ul", { class: "liste-sites", id: "liste-sites", "aria-live": "off" });
+    var majLiens = function () {
+      liens.innerHTML = "";
+      SITES.forEach(function (s) {
+        liens.appendChild(h("li", null, [h("a", { class: "bouton full", href: s[2](RECH.q, RECH.l, RECH.c), target: "_blank", rel: "noopener", "aria-label": "Chercher sur " + s[0] + " (s'ouvre dans le navigateur)" }, [h("strong", { text: s[0] }), h("span", { class: "muted petit", text: s[1] })])]));
+      });
+    };
+    var iq = h("input", { id: "of-q", type: "search", value: RECH.q, autocomplete: "off", placeholder: "Ex. : contrôleur de gestion" });
+    var il = h("input", { id: "of-l", type: "text", value: RECH.l, autocomplete: "address-level2", placeholder: "Ex. : Paris, Lyon, télétravail" });
+    var ic = h("select", { id: "of-c" }, CONTRATS.map(function (c) { var o = h("option", { value: c, text: c || "Tous les contrats" }); if (c === RECH.c) o.selected = true; return o; }));
+    [iq, il].forEach(function (el) { el.addEventListener("input", function () { RECH.q = iq.value.trim(); RECH.l = il.value.trim(); majLiens(); sauverRech(); }); });
+    ic.addEventListener("change", function () { RECH.c = ic.value; majLiens(); sauverRech(); });
+    majLiens();
+    out.push(h("section", { class: "carte", "aria-labelledby": "of-h-rech" }, [h("h2", { id: "of-h-rech", text: "Chercher des offres" }),
+      h("div", { class: "champs deux" }, [
+        h("div", { class: "field" }, [h("label", { for: "of-q", text: "Métier ou mots-clés" }), iq]),
+        h("div", { class: "field" }, [h("label", { for: "of-l", text: "Ville ou région" }), il]),
+        h("div", { class: "field" }, [h("label", { for: "of-c", text: "Type de contrat" }), ic])]),
+      h("p", { class: "muted petit", style: "margin:12px 0 8px", text: "Choisissez un site : la recherche s'ouvre déjà remplie. Quand une annonce vous plaît, utilisez le bouton « Partager » du navigateur et choisissez " + APP_NOM + ", ou copiez l'annonce dans le formulaire ci-dessous." }),
+      liens]));
+
+    var pv = PARTAGE || {};
+    var fe = h("input", { id: "of-ent", type: "text", value: devinerEntreprise(pv.titre, pv.texte), autocomplete: "organization" });
+    var fp = h("input", { id: "of-poste", type: "text", value: devinerPoste(pv.titre, pv.texte), autocomplete: "off" });
+    var fu = h("input", { id: "of-lien", type: "url", value: pv.lien || "", autocomplete: "url", inputmode: "url" });
+    var ft = h("textarea", { id: "of-texte", rows: 8 }); ft.value = pv.texte || "";
+    var ftype = h("select", { id: "of-type" }, TYPES.map(function (t) { return h("option", { value: t, text: t }); }));
+    ft.addEventListener("change", function () { if (!fp.value) fp.value = devinerPoste("", ft.value); if (!fe.value) fe.value = devinerEntreprise("", ft.value); var mu = !fu.value && ft.value.match(/https?:\/\/\S+/); if (mu) fu.value = mu[0]; });
+    var ajouter = function (adapterEnsuite) {
+      if (!fe.value.trim()) { annoncer("Indiquez le nom de l'entreprise."); fe.focus(); return; }
+      if (!fp.value.trim()) { annoncer("Indiquez l'intitulé du poste."); fp.focus(); return; }
+      var c = vierge(); c.entreprise = fe.value.trim(); c.poste = fp.value.trim(); c.url = fu.value.trim(); c.offre = ft.value.trim(); c.type = ftype.value;
+      c.canal = siteDe(c.url); c.lieu = RECH.l || ""; c.contrat = RECH.c || ""; c.preparee = iso(aujourdHui());
+      journal(c, "Annonce ajoutée" + (c.canal ? " depuis " + c.canal : ""));
+      liste.push(c); enregistrer(); PARTAGE = null;
+      location.hash = adapterEnsuite && c.offre.length >= 80 ? "#adapter-" + c.id : "#fiche-" + c.id;
+      setTimeout(function () { annoncer("Candidature " + c.entreprise + " ajoutée." + (adapterEnsuite && c.offre.length < 80 ? " Collez le texte de l'annonce pour adapter votre CV." : "")); }, 150);
+    };
+    out.push(h("section", { class: "carte", "aria-labelledby": "of-h-ajout" }, [h("h2", { id: "of-h-ajout", tabindex: "-1", text: PARTAGE ? "Annonce reçue : vérifiez et ajoutez-la" : "Ajouter une annonce trouvée" }),
+      h("div", { class: "champs deux" }, [
+        h("div", { class: "field" }, [h("label", { for: "of-ent", text: "Entreprise" }), fe]),
+        h("div", { class: "field" }, [h("label", { for: "of-poste", text: "Intitulé du poste" }), fp]),
+        h("div", { class: "field" }, [h("label", { for: "of-lien", text: "Lien de l'annonce" }), fu]),
+        h("div", { class: "field" }, [h("label", { for: "of-type", text: "Catégorie" }), ftype]),
+        h("div", { class: "field full" }, [h("label", { for: "of-texte", text: "Texte de l'annonce (copier-coller)" }), ft])]),
+      h("div", { class: "boutons", style: "margin-top:12px" }, [
+        h("button", { type: "button", class: "primary", text: "Ajouter et adapter mon CV", onclick: function () { ajouter(true); } }),
+        h("button", { type: "button", text: "Ajouter seulement", onclick: function () { ajouter(false); } })])]));
+    if (PARTAGE) cvFocus = "of-h-ajout";
+    return { titre: "Offres d'emploi", onglet: "offres", contenu: out };
+  }
+
+  function doitAccueillir() { return !PROFIL.prenom && !liste.length && cvVide() && !lireLS(CLE_BIENV); }
+  function ecranBienvenue() {
+    var champ = function (k, label, auto, ph) { var el = h("input", { id: "b-" + k, type: "text", autocomplete: auto, placeholder: ph || "" }); el.value = PROFIL[k] || ""; return h("div", { class: "field" }, [h("label", { for: "b-" + k, text: label }), el]); };
+    var imp = h("input", { id: "b-import", type: "file", accept: "application/json,.json" }); imp.addEventListener("change", function (e) { ecrireLS(CLE_BIENV, "1"); importer(e); });
+    return { titre: "Bienvenue", onglet: "accueil", contenu: [
+      carte("Bienvenue dans " + APP_NOM, [
+        h("p", { style: "margin:0 0 8px", text: "Votre recherche d'emploi, organisée au même endroit :" }),
+        h("ul", { style: "margin:0 0 12px;padding-left:20px" }, ["trouver des offres sur les grands sites d'emploi ;", "suivre vos candidatures et ne jamais oublier une relance ;", "adapter votre CV et votre lettre à chaque offre ;", "vous entraîner aux entretiens avec des mises en situation."].map(function (t) { return h("li", { text: t }); })),
+        h("p", { class: "muted petit", style: "margin:0", text: "Vos données restent sur votre téléphone. Aucun compte à créer." })]),
+      carte("Faisons connaissance", [h("div", { class: "champs deux" }, [champ("prenom", "Votre prénom", "given-name"), champ("metier", "Métier recherché", "off", "Ex. : comptable"), champ("ville", "Ville de recherche", "address-level2", "Ex. : Lyon")]),
+        h("button", { type: "button", class: "primary full", style: "margin-top:12px", text: "Commencer", onclick: function () {
+          ["prenom", "metier", "ville"].forEach(function (k) { PROFIL[k] = $("b-" + k).value.trim(); }); ecrireLS(CLE_PROFIL, JSON.stringify(PROFIL)); ecrireLS(CLE_BIENV, "1");
+          RECH.q = RECH.q || PROFIL.metier; RECH.l = RECH.l || PROFIL.ville; ecrireLS(CLE_RECH, JSON.stringify(RECH));
+          location.hash = "#accueil"; rendre(true); annoncer("Bienvenue" + (PROFIL.prenom ? " " + PROFIL.prenom : "") + " ! Commencez par chercher des offres ou par créer votre CV vitrine."); } })]),
+      carte("Vous avez déjà des données ?", [h("div", { class: "field" }, [h("label", { for: "b-import", text: "Restaurer une sauvegarde (.json)" }), imp])]),
+      h("p", { class: "muted petit", style: "text-align:center;margin:8px 0" }, [h("a", { href: "#confidentialite", text: "Confidentialité et mentions légales" })])] };
+  }
+
+  var EDITEUR = { nom: "[Nom de l'éditrice ou de la structure]", contact: "[adresse e-mail de contact]" };
+  function ecranConfidentialite() {
+    var p = function (t) { return h("p", { style: "margin:0 0 10px", text: t }); };
+    return { titre: "Confidentialité", retour: true, onglet: "reglages", contenu: [
+      carte("Vos données restent chez vous", [p("Toutes vos informations (candidatures, CV, lettres, notes, simulations d'entretien) sont enregistrées uniquement sur votre appareil. Elles ne sont envoyées à aucun serveur de l'application : nous ne pouvons ni les lire, ni les vendre, ni les partager."), p("L'application ne contient ni publicité, ni outil de mesure d'audience, ni traceur."), p("Si vous désinstallez l'application ou effacez les données du navigateur, vos informations sont supprimées. Pensez à faire des sauvegardes depuis les Réglages.")]),
+      carte("Services extérieurs", [p("Les boutons de recherche d'offres ouvrent des sites extérieurs (France Travail, Indeed, HelloWork, APEC, Welcome to the Jungle, LinkedIn, Google). Leur utilisation est soumise à leurs propres conditions et politiques de confidentialité."), p("Le bouton « Ouvrir Claude » ouvre le service d'Anthropic : seul le texte que vous choisissez d'y coller lui est transmis."), p("La connexion à Gmail est une option avancée, désactivée par défaut. Si vous l'activez, la lecture de vos e-mails se fait directement entre votre appareil et Google, en lecture seule.")]),
+      carte("Vos droits", [p("Vous pouvez à tout moment exporter vos données (Réglages, Sauvegarder) ou les supprimer (désinstallation ou effacement des données)."), p("Éditeur : " + EDITEUR.nom + ". Contact : " + EDITEUR.contact + "."), p("Vous pouvez aussi adresser une réclamation à la CNIL (cnil.fr).")])] };
+  }
+
   function ecranIntrouvable() { return { titre: "Introuvable", retour: true, onglet: "candidatures", contenu: [carte(null, [h("p", { text: "Cette candidature n'existe plus." }), h("a", { class: "bouton", href: "#candidatures", text: "Retour à la liste" })])] }; }
 
   /* ================= Actions ================= */
@@ -1166,7 +1303,7 @@
     setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
   }
   function sauvegarder() {
-    telecharger("sauvegarde-candidatures-valerie-" + iso(aujourdHui()) + ".json", JSON.stringify({ version: 3, profil: PROFIL, reglages: REG, banque: BANQUE === BANQUE_DEFAUT ? undefined : BANQUE, gmail: { clientId: GM.clientId }, cv: cvVide() ? undefined : CV, candidatures: liste }, null, 2), "application/json");
+    telecharger("sauvegarde-" + slug(APP_NOM).toLowerCase() + "-" + iso(aujourdHui()) + ".json", JSON.stringify({ version: 3, profil: PROFIL, reglages: REG, banque: BANQUE === BANQUE_DEFAUT ? undefined : BANQUE, gmail: { clientId: GM.clientId }, cv: cvVide() ? undefined : CV, candidatures: liste }, null, 2), "application/json");
     ecrireLS(CLE_SAUV, iso(aujourdHui())); annoncer("Sauvegarde téléchargée dans le dossier Téléchargements."); rendre();
   }
   function exporterCSV() {
@@ -1175,7 +1312,7 @@
     var lignes = [cols.map(function (x) { return q(x[0]); }).concat(q("Historique")).join(";")].concat(liste.map(function (c) {
       return cols.map(function (x) { return q(c[x[1]]); }).concat(q(c.historique.map(function (e) { return e.date + " : " + e.texte; }).join(" | "))).join(";");
     }));
-    telecharger("candidatures-valerie-" + iso(aujourdHui()) + ".csv", "\uFEFF" + lignes.join("\r\n"), "text/csv;charset=utf-8");
+    telecharger(slug(APP_NOM).toLowerCase() + "-" + iso(aujourdHui()) + ".csv", "\uFEFF" + lignes.join("\r\n"), "text/csv;charset=utf-8");
     annoncer("Tableau CSV téléchargé.");
   }
   function importer(e) {
@@ -1190,6 +1327,7 @@
         if (d.profil) { Object.keys(PROFIL).forEach(function (k) { if (d.profil[k]) PROFIL[k] = d.profil[k]; }); ecrireLS(CLE_PROFIL, JSON.stringify(PROFIL)); }
         if (d.banque && Array.isArray(d.banque.general)) { BANQUE = d.banque; ecrireLS(CLE_BANQUE, JSON.stringify(BANQUE)); }
         if (d.cv) { CV = cvNormaliser(d.cv); cvSauver(); }
+        if (d.reglages && Array.isArray(d.reglages.types) && d.reglages.types.length) TYPES = d.reglages.types.slice();
         if (d.gmail && d.gmail.clientId) { GM.clientId = d.gmail.clientId; gmSauver(); }
         if (d.reglages) { Object.keys(REG).forEach(function (k) { if (d.reglages[k] != null) REG[k] = d.reglages[k]; }); ecrireLS(CLE_REG, JSON.stringify(REG)); }
         enregistrer(); rendre(); annoncer("Sauvegarde restaurée : " + liste.length + " candidatures.");
@@ -1205,7 +1343,7 @@
     var hh = (heure || "09:00").split(":"), d = enDate(dateIso); d.setHours(+hh[0], +hh[1] + (plusMin || 0), 0, 0);
     return d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + "T" + p(d.getHours()) + p(d.getMinutes()) + "00";
   }
-  function descRelance(c) { return "Candidature : " + c.poste + (c.envoyee ? "\nEnvoyée le " + lisible(c.envoyee) : "") + (c.contact ? "\nContact : " + c.contact : "") + (c.canal ? "\nCanal : " + c.canal : "") + "\nOuvrir l'application Candidatures Valérie et appuyer sur Relancer."; }
+  function descRelance(c) { return "Candidature : " + c.poste + (c.envoyee ? "\nEnvoyée le " + lisible(c.envoyee) : "") + (c.contact ? "\nContact : " + c.contact : "") + (c.canal ? "\nCanal : " + c.canal : "") + "\nOuvrir l'application " + APP_NOM + " et appuyer sur Relancer."; }
   function lienGoogleAgenda(c, r) {
     return "https://calendar.google.com/calendar/render?action=TEMPLATE&text=" + encodeURIComponent("Relancer " + c.entreprise + " (relance " + r.n + "/" + REG.max + ")") +
       "&dates=" + horaire(r.date, REG.heure) + "/" + horaire(r.date, REG.heure, 15) + "&ctz=Europe/Paris&details=" + encodeURIComponent(descRelance(c));
@@ -1225,9 +1363,9 @@
       if (c.entretien && enDate(c.entretien) >= aujourdHui() && CLOS.indexOf(c.statut) < 0) ev.push({ uid: c.id + "-entretien", jour: c.entretien, titre: "Entretien : " + c.entreprise + " – " + c.poste, desc: (c.lieu ? "Lieu : " + c.lieu + "\n" : "") + "Préparer : relire l'offre, le CV envoyé et les points à surveiller.", alarme: "-PT15H" });
     });
     if (!ev.length) { annoncer("Aucune relance ni entretien à venir à ajouter."); return; }
-    var L = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Candidatures Valerie//FR", "CALSCALE:GREGORIAN", "METHOD:PUBLISH", "X-WR-CALNAME:Candidatures de Valérie"];
+    var L = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//" + slug(APP_NOM) + "//FR", "CALSCALE:GREGORIAN", "METHOD:PUBLISH", "X-WR-CALNAME:" + APP_NOM];
     ev.forEach(function (e) {
-      L.push("BEGIN:VEVENT", "UID:" + e.uid + "@candidatures-valerie", "DTSTAMP:" + stamp());
+      L.push("BEGIN:VEVENT", "UID:" + e.uid + "@" + slug(APP_NOM).toLowerCase(), "DTSTAMP:" + stamp());
       if (e.jour) L.push("DTSTART;VALUE=DATE:" + e.jour.replace(/-/g, ""), "DTEND;VALUE=DATE:" + plusJours(e.jour, 1).replace(/-/g, ""));
       else L.push("DTSTART:" + e.debut, "DTEND:" + e.fin);
       L.push(plier("SUMMARY:" + icsTexte(e.titre)), plier("DESCRIPTION:" + icsTexte(e.desc)), "BEGIN:VALARM", "ACTION:DISPLAY", plier("DESCRIPTION:" + icsTexte(e.titre)), "TRIGGER:" + e.alarme, "END:VALARM", "END:VEVENT");
@@ -1533,7 +1671,7 @@
   function majCompteur() {
     var n = liste.filter(relanceDue).length, b = $("compteur");
     b.hidden = !n; b.textContent = n; b.setAttribute("aria-label", n + (n > 1 ? " relances à faire" : " relance à faire"));
-    document.title = (n ? "(" + n + ") " : "") + "Candidatures Valérie";
+    document.title = (n ? "(" + n + ") " : "") + APP_NOM;
   }
   function rendre(focusTitre) {
     arreterChrono(); if ("speechSynthesis" in window) { try { speechSynthesis.cancel(); } catch (x) {} }
@@ -1544,13 +1682,15 @@
     else if ((m = hsh.match(/^simulation-(.+)$/))) e = ecranSimulation(m[1]);
     else if (hsh === "entrainement") e = ecranEntrainement();
     else if (hsh === "emails") e = ecranEmails();
+    else if (hsh === "offres") e = ecranOffres();
+    else if (hsh === "confidentialite") e = ecranConfidentialite();
     else if (hsh === "cv") e = ecranCV();
     else if ((m = hsh.match(/^adapter-(.+)$/))) e = ecranAdapter(m[1]);
     else if ((m = hsh.match(/^imprimer-(cv|lettre)-(.+)$/))) e = ecranImprimer(m[1], m[2]);
     else if (hsh === "ajouter") e = ecranFormulaire(null);
     else if (hsh === "candidatures") e = ecranListe();
     else if (hsh === "reglages") e = ecranReglages();
-    else e = ecranAccueil();
+    else e = doitAccueillir() ? ecranBienvenue() : ecranAccueil();
     routeCourante = hsh;
     var actif = document.activeElement && document.activeElement.id;
     var zone = $("ecran"); zone.innerHTML = ""; e.contenu.forEach(function (x) { if (x) zone.appendChild(x); });

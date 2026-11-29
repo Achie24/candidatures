@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b1f3a">
 <meta name="description" content="Suivi des candidatures de Valérie : relances, entretiens, historique et agenda.">
-<title>Candidatures Valérie</title>
+<title>Mes Candidatures</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -88,6 +88,8 @@
     .feuille { border: 0; padding: 0; font-size: 10pt; }
     @page { size: A4; margin: 12mm; }
   }
+  .liste-sites { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+  .liste-sites a.bouton { display: flex; flex-direction: column; align-items: flex-start; text-align: left; gap: 2px; }
   .sous-titre { font-size: 1.05rem; margin: 18px 4px 10px; }
   .carte.reponse { border-left: 6px solid var(--link); }
   .alert { background: var(--warn-bg); border: 2px solid var(--warn-line); border-radius: 14px; padding: 12px 14px; margin-bottom: 14px; }
@@ -148,8 +150,8 @@
   select.statut { font-weight: 700; border-radius: 999px; background: var(--sb); color: var(--sf); border-color: transparent; }
   .tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; background: var(--card); border-top: 1px solid var(--line); box-shadow: 0 -4px 16px rgba(11,31,58,.08);
     padding: 6px max(8px, env(safe-area-inset-right, 0px)) calc(6px + env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-left, 0px)); }
-  .tabbar ul { list-style: none; margin: 0 auto; padding: 0; max-width: 760px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
-  .tabbar a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 56px; border-radius: 12px; text-decoration: none; color: var(--muted); font-size: .78rem; font-weight: 700; position: relative; }
+  .tabbar ul { list-style: none; margin: 0 auto; padding: 0; max-width: 760px; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px; }
+  .tabbar a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 56px; border-radius: 12px; text-decoration: none; color: var(--muted); font-size: .72rem; font-weight: 700; position: relative; min-width: 0; overflow-wrap: anywhere; text-align: center; }
   .tabbar a svg { width: 24px; height: 24px; }
   .tabbar a[aria-current="page"] { color: var(--link); background: var(--row-alt); }
   .tabbar a[aria-current="page"]::after { content: ""; position: absolute; top: 4px; width: 28px; height: 3px; border-radius: 3px; background: var(--accent); }
@@ -205,7 +207,7 @@
 <header class="topbar">
   <div class="topbar-in">
     <button type="button" class="retour" id="btn-retour" hidden>Retour</button>
-    <div><span class="marque">Candidatures de Valérie</span><h1 id="titre-ecran" tabindex="-1">Accueil</h1></div>
+    <div><span class="marque">Mes Candidatures</span><h1 id="titre-ecran" tabindex="-1">Accueil</h1></div>
   </div>
 </header>
 
@@ -217,8 +219,9 @@
 <nav class="tabbar" aria-label="Navigation principale">
   <ul>
     <li><a href="#accueil" data-onglet="accueil"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Accueil<span class="compteur" id="compteur" hidden></span></a></li>
-    <li><a href="#candidatures" data-onglet="candidatures"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>Candidatures</a></li>
+    <li><a href="#candidatures" data-onglet="candidatures"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>Suivi</a></li>
     <li><a href="#ajouter" data-onglet="ajouter" class="ajout"><span class="rond"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span>Ajouter</a></li>
+    <li><a href="#offres" data-onglet="offres"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>Offres</a></li>
     <li><a href="#reglages" data-onglet="reglages"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Réglages</a></li>
   </ul>
 </nav>

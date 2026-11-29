@@ -1,7 +1,7 @@
 {
-  "name": "Candidatures de Valérie",
+  "name": "Mes Candidatures",
   "short_name": "Candidatures",
-  "description": "Suivi des candidatures de Valérie : relances, entretiens, historique et agenda.",
+  "description": "Trouvez des offres, suivez vos candidatures et vos relances, adaptez votre CV et votre lettre à chaque offre, entraînez-vous aux entretiens.",
   "lang": "fr",
   "start_url": "./index.html#accueil",
   "scope": "./",
@@ -9,14 +9,73 @@
   "orientation": "portrait",
   "background_color": "#0b1f3a",
   "theme_color": "#0b1f3a",
-  "categories": ["productivity", "business"],
+  "categories": [
+    "productivity",
+    "business"
+  ],
   "icons": [
-    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ],
   "shortcuts": [
-    { "name": "Ajouter une candidature", "short_name": "Ajouter", "url": "./index.html#ajouter", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] },
-    { "name": "Mes candidatures", "short_name": "Candidatures", "url": "./index.html#candidatures", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] }
-  ]
+    {
+      "name": "Chercher des offres",
+      "short_name": "Offres",
+      "url": "./index.html#offres",
+      "icons": [
+        {
+          "src": "icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Ajouter une candidature",
+      "short_name": "Ajouter",
+      "url": "./index.html#ajouter",
+      "icons": [
+        {
+          "src": "icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Mes candidatures",
+      "short_name": "Candidatures",
+      "url": "./index.html#candidatures",
+      "icons": [
+        {
+          "src": "icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    }
+  ],
+  "share_target": {
+    "action": "./index.html",
+    "method": "GET",
+    "params": {
+      "title": "titre",
+      "text": "texte",
+      "url": "lien"
+    }
+  },
+  "id": "./index.html"
 }
