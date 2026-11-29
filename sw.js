@@ -1,6 +1,6 @@
 /* Mode hors ligne : l'application se charge même sans connexion. */
-var CACHE = "mes-candidatures-v18";
-var FICHIERS = ["./", "./index.html", "./banque-metiers.js", "./app.js", "./manifest.webmanifest", "./icon-192.png", "./logo-ferval.png", "./icon-512.png", "./icon-maskable-512.png", "./lib-docx.js"];
+var CACHE = "mes-candidatures-v19";
+var FICHIERS = ["./", "./index.html", "./langue-en.js", "./banque-metiers.js", "./app.js", "./manifest.webmanifest", "./icon-192.png", "./logo-ferval.png", "./icon-512.png", "./icon-maskable-512.png", "./lib-docx.js"];
 self.addEventListener("install", function (e) { e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(FICHIERS.map(function (f) { return new Request(f, { cache: "reload" }); })); }).then(function () { return self.skipWaiting(); })); });
 self.addEventListener("activate", function (e) { e.waitUntil(caches.keys().then(function (ks) { return Promise.all(ks.filter(function (k) { return k !== CACHE; }).map(function (k) { return caches.delete(k); })); }).then(function () { return self.clients.claim(); })); });
 self.addEventListener("fetch", function (e) {

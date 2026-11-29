@@ -38,6 +38,13 @@
   if (Array.isArray(REG.types) && REG.types.length) TYPES = REG.types.slice();
   else if (liste.some(function (c) { return c.type !== "Autre" && TYPES_FINANCE.indexOf(c.type) >= 0; })) TYPES = TYPES_FINANCE.slice();
   if (!PROFIL.prenom && PROFIL.nom) PROFIL.prenom = PROFIL.nom.split(" ")[0];
+  var LANGUE = window.FERVAL_LANGUE === "en" ? "en" : "fr", LOC = LANGUE === "en" ? "en-GB" : "fr-FR";
+  // Prénom affiché : « VALERIE » devient « Valerie » (seulement s'il a été tapé tout en majuscules)
+  function joliPrenom(p) {
+    p = String(p || PROFIL.prenom || "").trim().split(" ")[0];
+    if (p.length > 1 && p === p.toUpperCase()) p = p.toLowerCase().replace(/(^|[-'])(\S)/g, function (_, a, b) { return a + b.toUpperCase(); });
+    return p;
+  }
   if (navigator.storage && navigator.storage.persist) { try { navigator.storage.persist(); } catch (e) {} }
 
   /* ================= Outils ================= */
@@ -59,7 +66,7 @@
   function aujourdHui() { var d = new Date(); d.setHours(0, 0, 0, 0); return d; }
   function enDate(s) { if (!s) return null; var p = s.split("-"); return new Date(+p[0], +p[1] - 1, +p[2]); }
   function iso(d) { return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
-  function lisible(s, court) { var d = enDate(s); return d ? d.toLocaleDateString("fr-FR", { day: "numeric", month: court ? "short" : "long", year: "numeric" }) : ""; }
+  function lisible(s, court) { var d = enDate(s); return d ? d.toLocaleDateString(LOC, { day: "numeric", month: court ? "short" : "long", year: "numeric" }) : ""; }
   function plusJours(s, n) { var d = enDate(s); d.setDate(d.getDate() + n); return iso(d); }
   function ecart(a, b) { return Math.round((enDate(b) - enDate(a)) / 86400000); }
   function trouver(id) { return liste.find(function (x) { return x.id === id; }); }
@@ -155,7 +162,7 @@
     var taux = envoyees.length ? Math.round(100 * repondues.length / envoyees.length) : null;
     var nb = function (f) { return liste.filter(f).length; };
     var out = [];
-    var bonjour = h("p", { class: "muted", style: "margin:0 0 12px" }, ["Bonjour" + (PROFIL.prenom ? " " + PROFIL.prenom : "") + ". Nous sommes le " + lisible(iso(aujourdHui())) + "."]);
+    var bonjour = h("p", { class: "muted", style: "margin:0 0 12px" }, ["Bonjour" + (PROFIL.prenom ? " " + joliPrenom() : "") + ". Nous sommes le " + lisible(iso(aujourdHui())) + "."]);
     if (!liste.length) {
       out.push(carte("Bienvenue", [
         h("p", { style: "margin:0 0 12px", text: "Aucune candidature sur ce téléphone pour l'instant. Si vous avez reçu un fichier de départ ou une sauvegarde, importez-le depuis Réglages. Sinon, ajoutez votre première candidature." }),
@@ -600,7 +607,7 @@
       gmEnCours = false; gmMessage = err.message === "reseau" ? "Impossible de joindre Google. Vérifiez la connexion internet." : err.message; rendre(); annoncer(gmMessage);
     });
   }
-  function libelleDate(isoStr) { return isoStr ? new Date(isoStr).toLocaleString("fr-FR", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }) : ""; }
+  function libelleDate(isoStr) { return isoStr ? new Date(isoStr).toLocaleString(LOC, { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }) : ""; }
 
   function ecranEmails() {
     var out = [];
@@ -1292,7 +1299,7 @@
         h("button", { type: "button", class: "primary full", style: "margin-top:12px", text: "Commencer", onclick: function () {
           ["prenom", "metier", "ville"].forEach(function (k) { PROFIL[k] = $("b-" + k).value.trim(); }); ecrireLS(CLE_PROFIL, JSON.stringify(PROFIL)); ecrireLS(CLE_BIENV, "1");
           RECH.q = RECH.q || PROFIL.metier; RECH.l = RECH.l || PROFIL.ville; ecrireLS(CLE_RECH, JSON.stringify(RECH));
-          location.hash = "#accueil"; rendre(true); annoncer("Bienvenue" + (PROFIL.prenom ? " " + PROFIL.prenom : "") + " ! Commencez par chercher des offres ou par créer votre CV vitrine."); } })]),
+          location.hash = "#accueil"; rendre(true); annoncer("Bienvenue" + (PROFIL.prenom ? " " + joliPrenom() : "") + " ! Commencez par chercher des offres ou par créer votre CV vitrine."); } })]),
       carte("Vous avez déjà des données ?", [h("div", { class: "field" }, [h("label", { for: "b-import", text: "Restaurer une sauvegarde (.json)" }), imp])]),
       h("p", { class: "muted petit", style: "text-align:center;margin:8px 0" }, [h("a", { href: "#confidentialite", text: "Confidentialité et mentions légales" })])] };
   }
@@ -1447,10 +1454,15 @@
   /* ================= Comptes : présentation, inscription, connexion ================= */
   function mdpValide(m) { return (m || "").length >= 8; }
   function connecter() { VERR.connecte = true; VERR.derniere = Date.now(); verrSauver(); VERROUILLE = false; essais = 0; verrMode = "code"; }
+  function choixLangue(cls) {
+    var b = function (l, t) { return h("button", { type: "button", lang: l, translate: "no", "aria-pressed": LANGUE === l ? "true" : "false", class: LANGUE === l ? "actif" : "", text: t, onclick: function () { if (LANGUE !== l) window.fervalChangerLangue(l); } }); };
+    return h("div", { class: "choix-langue " + (cls || ""), role: "group", "aria-label": "Langue / Language", translate: "no" }, [b("fr", "Français"), b("en", "English")]);
+  }
   function ecranIntro(apercu) {
     var imp = h("input", { id: "intro-import", type: "file", accept: "application/json,.json", class: "sr-only" });
     imp.addEventListener("change", function (e) { importer(e); setTimeout(function () { location.hash = "#inscription"; }, 400); });
     return { titre: "Bienvenue", plein: true, retour: !!apercu, contenu: [h("div", { class: "intro" }, [
+      apercu ? null : choixLangue("intro-langue"),
       h("div", { class: "logo-complet" }, [h("img", { src: "logo-ferval.png", alt: APP_NOM + " – Apply, Track, Succeed", width: "1000", height: "350" })]),
       h("h2", { class: "intro-titre", text: "Donnez un nouvel élan à votre carrière" }),
       h("p", { class: "intro-texte", text: "Trouvez des offres, suivez vos candidatures, adaptez votre CV à chaque annonce et préparez vos entretiens." }),
@@ -1479,7 +1491,7 @@
       syncIdentite(true);
       VERR = { actif: true, mail: v("mail").toLowerCase(), sel: "", hash: "", question: q.value, selR: b64(alea(16)), hashR: "", bio: "", delai: 30, connecte: true, derniere: Date.now() };
       Promise.all([definirCode($("i-mdp").value), hacher(normReponse(v("rep")), VERR.selR).then(function (hs) { VERR.hashR = hs; })]).then(function () {
-        connecter(); ecrireLS(CLE_BIENV, "1"); location.hash = "#accueil"; rendre(true); annoncer("Compte créé. Bienvenue " + PROFIL.prenom + " !");
+        connecter(); ecrireLS(CLE_BIENV, "1"); location.hash = "#accueil"; rendre(true); annoncer("Compte créé. Bienvenue " + joliPrenom() + " !");
       });
     };
     var nomSeul = PROFIL.nom && PROFIL.prenom && PROFIL.nom.indexOf(PROFIL.prenom) === 0 ? PROFIL.nom.slice(PROFIL.prenom.length).trim() : "";
@@ -1506,7 +1518,7 @@
       if (VERR.mail && im.value.trim().toLowerCase() !== VERR.mail) { msg.textContent = "Cette adresse e-mail ne correspond pas au compte de ce téléphone."; annoncer(msg.textContent); im.focus(); return; }
       if (!ic.value) { msg.textContent = "Saisissez votre mot de passe."; ic.focus(); return; }
       verifierCode(ic.value).then(function (ok) {
-        if (ok) { if (reste.checked) VERR.delai = -1; else if (VERR.delai === -1) VERR.delai = 30; connecter(); rendre(true); annoncer("Bienvenue" + (PROFIL.prenom ? " " + PROFIL.prenom : "") + "."); return; }
+        if (ok) { if (reste.checked) VERR.delai = -1; else if (VERR.delai === -1) VERR.delai = 30; connecter(); rendre(true); annoncer("Bienvenue" + (PROFIL.prenom ? " " + joliPrenom() : "") + "."); return; }
         essais++; ic.value = ""; ic.focus();
         if (essais >= 5) { bloqueJusqua = Date.now() + 30000 * Math.pow(2, essais - 5); msg.textContent = "Mot de passe incorrect. Trop d'essais : attendez " + Math.round((bloqueJusqua - Date.now()) / 1000) + " secondes."; }
         else msg.textContent = "Mot de passe incorrect. Il vous reste " + (5 - essais) + " essai(s) avant une pause.";
@@ -1515,14 +1527,14 @@
     };
     if (!cvFocus) cvFocus = VERR.mail && !im.value ? "v-mail" : "v-code";
     return { titre: "Connexion", plein: true, verrou: true, contenu: [h("form", { class: "auth", onsubmit: valider, novalidate: true }, [
-      h("div", { class: "logo-complet" }, [h("img", { src: "logo-ferval.png", alt: APP_NOM, width: "1000", height: "350" })]), h("h2", { class: "auth-titre", text: "Connexion" }), h("p", { class: "auth-sous", text: "Accédez à votre espace personnel" + (PROFIL.prenom ? ", " + PROFIL.prenom : "") + "." }),
+      h("div", { class: "logo-complet" }, [h("img", { src: "logo-ferval.png", alt: APP_NOM, width: "1000", height: "350" })]), h("h2", { class: "auth-titre", text: "Connexion" }), h("p", { class: "auth-sous", text: "Accédez à votre espace personnel" + (PROFIL.prenom ? ", " + joliPrenom() : "") + "." }),
       h("div", { class: "champs" }, [VERR.mail ? h("div", { class: "field" }, [h("label", { for: "v-mail", text: "Adresse e-mail" }), im]) : null, champ]),
       h("p", { class: "auth-droite" }, [h("button", { type: "button", class: "lien-texte", text: "Mot de passe oublié ?", onclick: function () { verrMode = "oubli"; cvFocus = "v-rep"; rendre(); } })]),
       h("label", { class: "check", for: "v-reste" }, [reste, "Rester connectée sur ce téléphone"]),
       msg, h("button", { type: "submit", class: "primary full", text: "Se connecter" }),
       VERR.bio ? h("div", { class: "ou", "aria-hidden": "true" }, [h("span", { text: "ou" })]) : null,
       VERR.bio ? h("button", { type: "button", class: "full", text: "Se connecter avec mon empreinte", onclick: function () {
-        bioVerifier().then(function (ok) { if (ok) { connecter(); rendre(true); annoncer("Bienvenue" + (PROFIL.prenom ? " " + PROFIL.prenom : "") + "."); } else annoncer("Empreinte non reconnue. Utilisez votre mot de passe."); }).catch(function () { annoncer("Empreinte annulée ou indisponible. Utilisez votre mot de passe."); });
+        bioVerifier().then(function (ok) { if (ok) { connecter(); rendre(true); annoncer("Bienvenue" + (PROFIL.prenom ? " " + joliPrenom() : "") + "."); } else annoncer("Empreinte non reconnue. Utilisez votre mot de passe."); }).catch(function () { annoncer("Empreinte annulée ou indisponible. Utilisez votre mot de passe."); });
       } }) : null])] };
   }
   function ecranOubli() {
@@ -1561,7 +1573,7 @@
     var dues = liste.filter(relanceDue);
     var msgP = pct >= 100 ? "Objectif atteint, félicitations !" : pct >= 75 ? "Félicitations !" : pct >= 40 ? "Bon rythme, continuez !" : cetteSemaine ? "C'est parti !" : "Lancez votre semaine !";
     var out = [];
-    out.push(h("section", { class: "hero", "aria-labelledby": "hero-t" }, [h("div", null, [h("h2", { id: "hero-t", text: "Bonjour" + (PROFIL.prenom ? " " + PROFIL.prenom.split(" ")[0] : "") + " ! 👋" }), h("p", { text: "Prête à décrocher votre prochain emploi ?" })]), illu("bureau", "hero-illu")]));
+    out.push(h("section", { class: "hero", "aria-labelledby": "hero-t" }, [h("div", null, [h("h2", { id: "hero-t", text: "Bonjour" + (PROFIL.prenom ? " " + joliPrenom() : "") + " ! 👋" }), h("p", { text: "Prête à décrocher votre prochain emploi ?" })]), illu("bureau", "hero-illu")]));
     out.push(h("a", { class: "carte progression-carte", href: "#stats", "aria-label": "Votre progression cette semaine : " + pct + " %, " + cetteSemaine + " candidature(s) envoyée(s) sur un objectif de " + obj + ". " + msgP + " Voir les statistiques." }, [
       anneau(pct, 92, "var(--brand-2)", pct + " %"), h("span", { class: "pg-txt", "aria-hidden": "true" }, [h("span", { class: "muted", text: "Votre progression" }), h("strong", { class: pct >= 75 ? "ok" : "", text: msgP }), h("small", { class: "muted", text: cetteSemaine + " envoyée(s) sur " + obj + " cette semaine" })]), ico("chevron", "chev")]));
     var tuile = function (n, label, icon, coul, href) { return h("li", null, [h("a", { class: "tuile", href: href, style: "--tc:" + coul }, [ico(icon), h("strong", { text: String(n) }), h("span", { text: label })])]); };
@@ -1649,6 +1661,7 @@
         h("li", null, [h("a", { class: "menu-item", href: lienAvis() }, [h("span", { class: "acces-ico" }, [ico("bulle")]), h("span", { class: "mi-txt" }, [h("strong", { text: "Donner mon avis" }), h("small", { text: "Une idée, un problème ? Écrivez-nous" })]), ico("chevron", "chev")])]),
         item("#confidentialite", "bouclier", "Conditions et confidentialité"),
         item("#bienvenue", "mallette", "Revoir la présentation")]),
+      h("section", { class: "carte langue-carte", "aria-label": "Langue / Language" }, [h("p", { class: "langue-titre", translate: "no", text: "Langue / Language" }), choixLangue()]),
       h("ul", { class: "menu carte", "aria-label": "Compte" }, [item("#profil-supprimer", "corbeille", "Supprimer mon compte", "Efface le compte et toutes les données")]),
       h("button", { type: "button", class: "full deconnexion", onclick: function () { VERR.connecte = false; verrSauver(); VERROUILLE = true; verrMode = "code"; location.hash = "#accueil"; rendre(true); annoncer("Vous êtes déconnectée."); } }, [ico("sortie"), h("span", { text: "Se déconnecter" })])] };
   }
@@ -1890,7 +1903,7 @@
     TYPES.forEach(function (t, i) { if (t !== "Autre" && (BANQUE[t] || []).length) optsType.push(h("option", { value: "type-" + i, text: t })); });
     FAMILLE_NOMS.forEach(function (f, i) { if (TYPES.indexOf(f) < 0) optsType.push(h("option", { value: "famille-" + i, text: f })); });
     var selType = h("select", { id: "sim-type" }, optsType);
-    var avert = null;
+    var avert = LANGUE === "en" ? h("div", { class: "alert", role: "note" }, ["Interview questions are in French for now. An English version is coming soon."]) : null;
     var optSim = function (icon, t, sous, f) { return h("li", null, [h("button", { type: "button", class: "menu-item", onclick: f }, [h("span", { class: "acces-ico" }, [ico(icon)]), h("span", { class: "mi-txt" }, [h("strong", { text: t }), h("small", { text: sous })]), ico("chevron", "chev")])]); };
     var iAutre = TYPES.indexOf("Autre");
     return { titre: "Simulateur d'entretien", onglet: "accueil", retour: true, contenu: [
