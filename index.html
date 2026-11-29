@@ -356,6 +356,11 @@
   .langue-carte { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
   .langue-titre { margin: 0; font-weight: 700; }
   details.avance { margin-top: 12px; } details.avance summary { cursor: pointer; font-weight: 600; color: var(--muted); min-height: 44px; display: flex; align-items: center; }
+  .qr-titre { margin-top: 0; }
+  .qr-cadre { position: relative; width: 260px; max-width: 80%; margin: 8px auto 6px; padding: 12px; background: #fff; border-radius: 22px; box-shadow: 0 4px 16px rgba(23,42,134,.12); }
+  .qr-cadre img:first-child { display: block; width: 100%; height: auto; }
+  .qr-logo { position: absolute; left: 50%; top: 50%; width: 22%; height: auto; transform: translate(-50%, -50%); border-radius: 12px; background: #fff; padding: 4px; }
+  .qr-lien { text-align: center; font-weight: 700; color: var(--link, var(--brand)); margin: 4px 0 14px; white-space: nowrap; font-size: min(1em, 3.7vw); }
   .sup-liste { margin: 0 0 12px; padding-left: 20px; } .sup-liste li { margin: 4px 0; }
   .deconnexion { color: var(--danger); border-color: var(--line); margin-top: 4px; }
   .deconnexion svg { width: 22px; height: 22px; }

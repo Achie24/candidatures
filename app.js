@@ -1529,7 +1529,7 @@
     bulle: "M4 5h16v11H8l-4 4zM8 10h8", calendrier: "M4 5h16v16H4zM8 3v4M16 3v4M4 10h16", trophee: "M8 4h8v5a4 4 0 0 1-8 0zM8 6H5c0 3 1 5 3 5M16 6h3c0 3-1 5-3 5M12 13v4M8 21h8M10 17h4",
     chevron: "M9 6l6 6-6 6", user: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0", cadenas: "M6 11h12v10H6zM8 11V8a4 4 0 0 1 8 0v3",
     reglage: "M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M14 4v4M8 10v4M16 16v4", bouclier: "M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z",
-    mail: "M3 5h18v14H3zM3 6l9 7 9-7", sortie: "M10 4H5v16h5M14 8l4 4-4 4M18 12H9", corbeille: "M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3", signet: "M6 3h12v18l-6-4-6 4z", oeil: "M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6",
+    mail: "M3 5h18v14H3zM3 6l9 7 9-7", sortie: "M10 4H5v16h5M14 8l4 4-4 4M18 12H9", partage: "M18 8a3 3 0 1 0-3-3M6 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 22a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM8.6 13.5l6.8 4M15.4 6.5l-6.8 4M15 5a3 3 0 0 0 3 3", corbeille: "M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3", signet: "M6 3h12v18l-6-4-6 4z", oeil: "M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6",
     filtre: "M4 6h16M7 12h10M10 18h4", graph: "M5 20V11M10 20V5M15 20v-7M20 20V9M3 20h18", entretien: "M12 3a8 8 0 0 0-8 8v4a3 3 0 0 0 3 3h1v-7H6M12 3a8 8 0 0 1 8 8v4a3 3 0 0 1-3 3h-1v-7h2"
   };
   function illu(nom, cls) { var s = h("span", { class: "illu " + (cls || ""), "aria-hidden": "true" }); s.innerHTML = ILL[nom]; return s; }
@@ -1759,11 +1759,32 @@
         item("#reglages", "reglage", "Réglages", "Relances, notifications, sauvegarde"),
         GM.clientId ? item("#emails", "mail", "Réponses par e-mail", "Gmail") : null,
         h("li", null, [h("a", { class: "menu-item", href: lienAvis() }, [h("span", { class: "acces-ico" }, [ico("bulle")]), h("span", { class: "mi-txt" }, [h("strong", { text: "Donner mon avis" }), h("small", { text: "Une idée, un problème ? Écrivez-nous" })]), ico("chevron", "chev")])]),
+        item("#partager", "partage", "Partager Ferval", "QR code et lien à envoyer"),
         item("#confidentialite", "bouclier", "Conditions et confidentialité"),
         item("#bienvenue", "mallette", "Revoir la présentation")]),
       h("section", { class: "carte langue-carte", "aria-label": "Langue / Language" }, [h("p", { class: "langue-titre", translate: "no", text: "Langue / Language" }), choixLangue()]),
       h("ul", { class: "menu carte", "aria-label": "Compte" }, [item("#profil-supprimer", "corbeille", "Supprimer mon compte", "Efface le compte et toutes les données")]),
       h("button", { type: "button", class: "full deconnexion", onclick: function () { VERR.connecte = false; verrSauver(); VERROUILLE = true; verrMode = "code"; location.hash = "#accueil"; rendre(true); annoncer("Vous êtes déconnectée."); } }, [ico("sortie"), h("span", { text: "Se déconnecter" })])] };
+  }
+  var LIEN_APPLI = "https://achie24.github.io/candidatures/";
+  function ecranPartagerAppli() {
+    var msgPartage = "Je te conseille " + APP_NOM + ", une appli gratuite pour organiser sa recherche d'emploi : offres, candidatures, CV adapté à chaque offre et entraînement aux entretiens. " + LIEN_APPLI;
+    return { titre: "Partager " + APP_NOM, onglet: "profil", retour: true, focus: "qr-titre", contenu: [
+      carte(null, [
+        h("h2", { id: "qr-titre", tabindex: "-1", class: "qr-titre", text: "Faites découvrir " + APP_NOM }),
+        h("p", { class: "muted", text: "Montrez ce QR code : la personne le scanne avec l'appareil photo de son téléphone, et Ferval s'ouvre." }),
+        h("div", { class: "qr-cadre" }, [h("img", { src: "qr-ferval.svg", alt: "QR code qui ouvre " + LIEN_APPLI, width: "260", height: "260" }), h("img", { class: "qr-logo", src: "icon-192.png", alt: "", width: "56", height: "56" })]),
+        h("p", { class: "qr-lien", translate: "no", text: LIEN_APPLI.replace("https://", "") }),
+        navigator.share ? h("button", { type: "button", class: "primary full", text: "Envoyer le lien (WhatsApp, SMS, e-mail…)", onclick: function () { navigator.share({ title: APP_NOM, text: msgPartage }).catch(function () {}); } }) : null,
+        h("button", { type: "button", class: "full", text: "Copier le lien", onclick: function () { copierTexte(LIEN_APPLI, "Lien copié."); } }),
+        h("a", { class: "bouton full", href: "qr-ferval.png", download: "QR-code-Ferval.png", text: "Télécharger le QR code (image)" })
+      ]),
+      carte("Pour l'installer", [
+        h("ol", { class: "sup-liste" }, [
+          h("li", { text: "Sur Android : ouvrir le lien dans Chrome, puis « Installer l'application »." }),
+          h("li", { text: "Sur iPhone : ouvrir le lien dans Safari, toucher Partager, puis « Sur l'écran d'accueil »." })
+        ])
+      ])] };
   }
   function effacerTout() {
     try { if (gmJeton) google.accounts.oauth2.revoke(gmJeton, function () {}); } catch (x) {}
@@ -2235,6 +2256,7 @@
     else if (hsh === "profil") e = ecranProfilMenu();
     else if (hsh === "profil-infos") e = ecranProfilInfos();
     else if (hsh === "profil-supprimer") e = ecranSupprimerCompte();
+    else if (hsh === "partager") e = ecranPartagerAppli();
     else if (hsh === "profil-securite") e = ecranSecurite();
     else if (hsh === "bienvenue" || hsh === "inscription") e = ecranIntro(true);
     else if (hsh === "afaire") e = ecranAFaire();
