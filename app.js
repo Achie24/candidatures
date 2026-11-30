@@ -325,6 +325,12 @@
       h("a", { class: "bouton primary", href: "#adapter-" + c.id, text: ca ? "Voir ou refaire mon CV et ma lettre" : "Adapter mon CV et ma lettre" })
     ]));
 
+    var aia = c.analyseIA;
+    out.push(carte("Analyse de l'offre par l'IA", [
+      h("p", { style: "margin:0 0 12px", text: aia ? "Offre analysée le " + lisible(aia.date) + "." : "L'IA lit l'annonce, résume le poste, repère les points à vérifier et compare l'offre avec votre CV." }),
+      h("a", { class: "bouton primary", href: "#analyse-" + c.id, text: aia ? "Voir l'analyse de l'IA" : "Analyser l'offre avec l'IA" })
+    ]));
+
     var histo = h("ul", { class: "histo", "aria-label": "Historique, du plus récent au plus ancien" });
     (c.historique.length ? c.historique : [{ date: "", texte: "Aucun échange enregistré." }]).forEach(function (e) { histo.appendChild(h("li", null, [e.date ? h("time", { datetime: e.date, text: lisible(e.date, true) }) : null, e.texte])); });
     var hDate = h("input", { id: "h-date", type: "date", value: iso(aujourdHui()) }), hTexte = h("input", { id: "h-texte", placeholder: "Appel, mail, réponse…" });
@@ -1172,6 +1178,72 @@
   }
 
   /* ---------- Écran : adapter le CV et la lettre à une offre ---------- */
+  /* ---------- Assistant IA (le « cerveau » Ferval sur Cloudflare) ---------- */
+  var IA_URL = "https://ferval-ia.ferval-contact.workers.dev";   // adresse du cerveau, à remplir après sa mise en ligne
+  var CLE_IA = "suivi-candidatures-valerie-ia";
+  var IA_ACCORD = lireLS(CLE_IA) === "oui";
+  var iaEnCours = false;
+  function iaDemander(tache, donnees) {
+    if (!IA_URL) return Promise.reject(new Error("L'assistant IA n'est pas encore activé dans cette version de Ferval."));
+    if (!navigator.onLine) return Promise.reject(new Error("Pas de connexion internet. L'assistant IA a besoin d'internet."));
+    var ctrl = window.AbortController ? new AbortController() : null, minuteur = ctrl ? setTimeout(function () { ctrl.abort(); }, 90000) : null;
+    return fetch(IA_URL, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ tache: tache, langue: LANGUE, donnees: donnees }), signal: ctrl ? ctrl.signal : undefined })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok || !j.texte) throw new Error(j.erreur || "L'assistant IA est indisponible pour le moment."); return j.texte; }); },
+        function (e) { throw new Error(e && e.name === "AbortError" ? "L'assistant IA met trop de temps à répondre. Réessayez." : "Impossible de joindre l'assistant IA. Vérifiez votre connexion."); })
+      .then(function (t) { if (minuteur) clearTimeout(minuteur); return t; }, function (e) { if (minuteur) clearTimeout(minuteur); throw e; });
+  }
+  function iaTexteEnBlocs(texte) {
+    var blocs = [], ul = null;
+    (texte || "").replace(/\*\*/g, "").split(/\r?\n/).forEach(function (l) {
+      l = l.trim(); if (!l) { ul = null; return; }
+      var m;
+      if ((m = l.match(/^#{1,4}\s*(.+)$/))) { ul = null; blocs.push(h("h3", { text: m[1].replace(/:$/, "") })); }
+      else if ((m = l.match(/^(?:[-*•]|\d+[.)])\s+(.+)$/))) { if (!ul) { ul = h("ul"); blocs.push(ul); } ul.appendChild(h("li", { text: m[1] })); }
+      else { ul = null; blocs.push(h("p", { text: l })); }
+    });
+    return blocs;
+  }
+  function ecranAnalyseIA(id) {
+    var c = trouver(id); if (!c) return ecranIntrouvable();
+    var out = [], titre = "Analyse IA : " + (c.entreprise || c.poste || "offre");
+    var ta = h("textarea", { id: "ia-offre", rows: 8, "aria-describedby": "ia-offre-aide" }); ta.value = c.offre || "";
+    ta.addEventListener("change", function () { c.offre = ta.value; enregistrer(); });
+    var avecCV = h("input", { type: "checkbox", id: "ia-cv" }); avecCV.checked = !cvVide(); avecCV.disabled = cvVide();
+    var bouton = h("button", { type: "button", class: "primary full", style: "margin-top:12px", text: iaEnCours ? "Analyse en cours…" : c.analyseIA ? "Refaire l'analyse" : "Analyser l'offre", onclick: function () {
+      if (iaEnCours) return;
+      c.offre = ta.value.trim(); enregistrer();
+      if (c.offre.length < 80) { annoncer("Collez d'abord le texte complet de l'annonce."); ta.focus(); return; }
+      if (!IA_ACCORD) {
+        if (!window.confirm(avecCV.checked ? "Pour l'analyse, le texte de l'annonce et votre CV vitrine sont envoyés à l'assistant IA de Ferval, hébergé par Cloudflare. Ils ne sont pas conservés et ne servent pas à entraîner l'IA. Vos candidatures restent sur votre téléphone.\n\nAccepter ?" : "Pour l'analyse, le texte de l'annonce est envoyé à l'assistant IA de Ferval, hébergé par Cloudflare. Il n'est pas conservé et ne sert pas à entraîner l'IA. Vos candidatures restent sur votre téléphone.\n\nAccepter ?")) return;
+        IA_ACCORD = true; ecrireLS(CLE_IA, "oui");
+      }
+      iaEnCours = true; bouton.textContent = "Analyse en cours…"; bouton.setAttribute("aria-disabled", "true");
+      annoncer("Analyse en cours. Cela peut prendre jusqu'à une minute.");
+      iaDemander("analyse_offre", { offre: c.offre, cv: avecCV.checked ? cvEnTexte() : "", poste: c.poste, entreprise: c.entreprise }).then(function (texte) {
+        iaEnCours = false; c.analyseIA = { date: iso(aujourdHui()), texte: texte, avecCV: avecCV.checked };
+        journal(c, "Offre analysée par l'IA"); enregistrer();
+        if (routeCourante === "analyse-" + c.id) { cvFocus = "ia-h-resultat"; rendre(); }
+        annoncer("Analyse terminée. Le résultat est affiché sous le bouton.");
+      }, function (e) {
+        iaEnCours = false; if (routeCourante === "analyse-" + c.id) rendre();
+        annoncer(e.message);
+      });
+    } });
+    out.push(h("section", { class: "carte", "aria-labelledby": "ia-h-offre" }, [h("h2", { id: "ia-h-offre", text: "L'annonce" }),
+      h("div", { class: "field" }, [h("label", { for: "ia-offre", text: "Texte de l'annonce" }), ta, h("p", { id: "ia-offre-aide", class: "muted petit", style: "margin:4px 0 0", text: "Copiez tout le texte de l'annonce sur le site, puis collez-le ici." })]),
+      h("label", { class: "check", for: "ia-cv", style: "margin-top:12px" }, [avecCV, h("span", { text: cvVide() ? "Comparer avec mon CV vitrine (créez d'abord votre CV vitrine)" : "Comparer avec mon CV vitrine" })]),
+      bouton,
+      h("p", { class: "muted petit", style: "margin:8px 0 0", text: "L'analyse est faite par une IA : elle peut se tromper. Vérifiez toujours les informations importantes sur l'annonce." })]));
+    if (c.analyseIA) {
+      out.push(h("section", { class: "carte ia-resultat", "aria-labelledby": "ia-h-resultat" }, [h("h2", { id: "ia-h-resultat", tabindex: "-1", text: "Résultat de l'analyse" }),
+        h("p", { class: "muted petit", style: "margin:0 0 8px", text: "Analyse du " + lisible(c.analyseIA.date) + (c.analyseIA.avecCV ? ", comparée avec votre CV vitrine." : ", sans votre CV.") })]
+        .concat([h("div", { translate: "no", lang: LANGUE }, iaTexteEnBlocs(c.analyseIA.texte))])
+        .concat([h("div", { class: "boutons", style: "margin-top:12px" }, [
+          h("button", { type: "button", text: "Copier l'analyse", onclick: function () { copierTexte(c.analyseIA.texte, "Analyse copiée."); } }),
+          h("a", { class: "bouton", href: "#adapter-" + c.id, text: "Adapter mon CV à cette offre" })])])));
+    }
+    return { titre: titre, retour: true, onglet: "candidatures", contenu: out };
+  }
   function ecranAdapter(id) {
     var c = trouver(id); if (!c) return ecranIntrouvable();
     var out = [], ad = c.cvAdapte;
@@ -1413,8 +1485,8 @@
   function ecranConfidentialite() {
     var p = function (t) { return h("p", { style: "margin:0 0 10px", text: t }); };
     return { titre: "Confidentialité", retour: true, onglet: "profil", contenu: [
-      carte("Vos données restent chez vous", [p("Toutes vos informations (candidatures, CV, lettres, notes, simulations d'entretien) sont enregistrées uniquement sur votre appareil. Elles ne sont envoyées à aucun serveur de l'application : nous ne pouvons ni les lire, ni les vendre, ni les partager."), p("L'application ne contient ni publicité, ni outil de mesure d'audience, ni traceur."), p("Si vous désinstallez l'application ou effacez les données du navigateur, vos informations sont supprimées. Pensez à faire des sauvegardes depuis les Réglages.")]),
-      carte("Services extérieurs", [p("Les boutons de recherche d'offres ouvrent des sites extérieurs (France Travail, Indeed, HelloWork, APEC, Welcome to the Jungle, LinkedIn, Google). Leur utilisation est soumise à leurs propres conditions et politiques de confidentialité."), p("Le bouton « Ouvrir Claude » ouvre le service d'Anthropic : seul le texte que vous choisissez d'y coller lui est transmis."), p("La connexion à Gmail est une option avancée, désactivée par défaut. Si vous l'activez, la lecture de vos e-mails se fait directement entre votre appareil et Google, en lecture seule.")]),
+      carte("Vos données restent chez vous", [p("Toutes vos informations (candidatures, CV, lettres, notes, simulations d'entretien) sont enregistrées uniquement sur votre appareil. Elles ne sont pas stockées sur un serveur de l'application : nous ne pouvons ni les lire, ni les vendre, ni les partager. Seule exception : l'assistant IA, décrit plus bas, et seulement quand vous l'utilisez."), p("L'application ne contient ni publicité, ni outil de mesure d'audience, ni traceur."), p("Si vous désinstallez l'application ou effacez les données du navigateur, vos informations sont supprimées. Pensez à faire des sauvegardes depuis les Réglages.")]),
+      carte("Services extérieurs", [p("Les boutons de recherche d'offres ouvrent des sites extérieurs (France Travail, Indeed, HelloWork, APEC, Welcome to the Jungle, LinkedIn, Google). Leur utilisation est soumise à leurs propres conditions et politiques de confidentialité."), p("Le bouton « Ouvrir Claude » ouvre le service d'Anthropic : seul le texte que vous choisissez d'y coller lui est transmis."), p("La connexion à Gmail est une option avancée, désactivée par défaut. Si vous l'activez, la lecture de vos e-mails se fait directement entre votre appareil et Google, en lecture seule."), p("Assistant IA (optionnel) : quand vous touchez un bouton de l'assistant IA (par exemple « Analyser l'offre »), seul le texte nécessaire (l'annonce et, si vous le choisissez, votre CV vitrine) est envoyé à l'assistant IA de Ferval, hébergé par Cloudflare, puis traité par un modèle d'IA. Ces textes servent uniquement à produire la réponse : ils ne sont pas conservés par Ferval et ne servent pas à entraîner l'IA. Vous donnez votre accord avant la première utilisation.")]),
       carte("Vos droits", [p("Vous pouvez à tout moment exporter vos données (Réglages, Sauvegarder) ou les supprimer définitivement (Profil, Supprimer mon compte)."), h("p", { class: "editeur" }, [h("span", { text: "Éditeur : " + EDITEUR.nom }), h("br"), h("span", { class: "ligne-contact" }, ["Contact : ", h("a", { href: "mailto:" + EDITEUR.contact, text: EDITEUR.contact })])]), p("Vous pouvez aussi adresser une réclamation à la CNIL (cnil.fr).")])] };
   }
 
@@ -2270,6 +2342,7 @@
     else if (hsh === "confidentialite") e = ecranConfidentialite();
     else if (hsh === "cv") e = ecranCV();
     else if ((m = hsh.match(/^adapter-(.+)$/))) e = ecranAdapter(m[1]);
+    else if ((m = hsh.match(/^analyse-(.+)$/))) e = ecranAnalyseIA(m[1]);
     else if ((m = hsh.match(/^imprimer-(cv|lettre)-(.+)$/))) e = ecranImprimer(m[1], m[2]);
     else if (hsh === "ajouter") e = ecranFormulaire(null);
     else if (hsh === "candidatures") e = ecranSuivi();
