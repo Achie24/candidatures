@@ -26,7 +26,14 @@
   var stockageOk = true;
   function lireLS(k) { try { return localStorage.getItem(k); } catch (e) { stockageOk = false; return null; } }
   var EFFACE = false;
-  function ecrireLS(k, v) { if (EFFACE) return true; try { localStorage.setItem(k, v); return true; } catch (e) { stockageOk = false; return false; } }
+  var CLES_SYNC = null, DRIVE_MODIF = null;
+  function ecrireLS(k, v) {
+    if (EFFACE) return true;
+    try { localStorage.setItem(k, v); } catch (e) { stockageOk = false; return false; }
+    if (!CLES_SYNC && typeof CLE_BANQUE !== "undefined" && typeof CLE_CV !== "undefined") CLES_SYNC = [CLE, CLE_PROFIL, CLE_REG, CLE_CV, CLE_BANQUE];
+    if (CLES_SYNC && CLES_SYNC.indexOf(k) >= 0 && DRIVE_MODIF) DRIVE_MODIF();
+    return true;
+  }
   function charger() { var b = lireLS(CLE); if (b) { try { var d = JSON.parse(b); if (Array.isArray(d)) return d.map(normaliser); } catch (e) {} } return depart(); }
   function enregistrer() { if (!ecrireLS(CLE, JSON.stringify(liste))) annoncer("Attention : l'enregistrement a échoué. Faites une sauvegarde depuis Réglages."); majCompteur(); }
 
@@ -491,6 +498,7 @@
     var dSauv = lireLS(CLE_SAUV);
     var imp = h("input", { id: "f-import", type: "file", accept: ".json,application/json" });
     imp.addEventListener("change", importer);
+    var cDrive = carteDrive(); if (cDrive) out.push(cDrive);
     out.push(carte("Sauvegarde", [
       h("p", { class: "petit", style: "margin:0 0 12px", text: (dSauv ? "Dernière sauvegarde le " + lisible(dSauv) + ". " : "Aucune sauvegarde pour l'instant. ") + "Les candidatures sont enregistrées sur ce téléphone. Une sauvegarde permet de les retrouver sur un autre appareil, par exemple l'outil sur ordinateur, ou après un changement de téléphone." }),
       h("div", { class: "boutons" }, [
@@ -509,6 +517,135 @@
   function gmSauver() { ecrireLS(CLE_GMAIL, JSON.stringify(GM)); }
   var gmJeton = null, gmExpire = 0, gmEnCours = false, gmMessage = "";
   var GM_API = "https://gmail.googleapis.com/gmail/v1/users/me/";
+
+  /* ================= Synchronisation Google Drive (dossier caché propre à Ferval) ================= */
+  var DRIVE_CLIENT_ID = "578438863375-o4ets343vup1o4n9rnict14bd7rrd23u.apps.googleusercontent.com";   // identifiant client OAuth « Application Web » de Ferval (public, pas un secret)
+  var CLE_DRIVE = "suivi-candidatures-valerie-drive", DRIVE_NOM = "ferval-donnees.json";
+  var DRV = { actif: false, fichierId: "", derniere: "", modifDistante: "", attente: false };
+  try { var dv0 = JSON.parse(lireLS(CLE_DRIVE) || "null"); if (dv0) Object.keys(DRV).forEach(function (k) { if (dv0[k] != null) DRV[k] = dv0[k]; }); } catch (e) {}
+  var drvJeton = null, drvExpire = 0, drvEnCours = false, drvMinuteur = null, drvMessage = "";
+  function drvSauver() { try { localStorage.setItem(CLE_DRIVE, JSON.stringify(DRV)); } catch (e) {} }
+  function drvJetonValide() { return drvJeton && Date.now() < drvExpire - 60000; }
+  function drvConnecter() {
+    return gmChargerGoogle().then(function () {
+      return new Promise(function (ok, ko) {
+        if (drvJetonValide()) return ok(drvJeton);
+        var client = google.accounts.oauth2.initTokenClient({
+          client_id: DRIVE_CLIENT_ID, scope: "https://www.googleapis.com/auth/drive.appdata", hint: PROFIL.mail || undefined,
+          callback: function (r) { if (r.error) return ko(new Error("Google a refusé la connexion (" + r.error + ").")); drvJeton = r.access_token; drvExpire = Date.now() + (+r.expires_in || 3600) * 1000; ok(drvJeton); },
+          error_callback: function (e) { ko(new Error(e && e.type === "popup_closed" ? "La fenêtre de connexion Google a été fermée." : e && e.type === "popup_failed_to_open" ? "La fenêtre de connexion Google n'a pas pu s'ouvrir. Autorisez les fenêtres pour Ferval, puis réessayez." : "La connexion à Google a échoué.")); }
+        });
+        client.requestAccessToken({ prompt: "" });
+      });
+    }, function () { throw new Error("Impossible de joindre Google. Vérifiez la connexion internet."); });
+  }
+  function drvFetch(url, opts) {
+    opts = opts || {}; opts.headers = opts.headers || {}; opts.headers.Authorization = "Bearer " + drvJeton;
+    return fetch(url, opts).then(function (r) {
+      if (r.status === 401) { drvJeton = null; throw new Error("La connexion à Google a expiré. Touchez « Synchroniser maintenant »."); }
+      if (r.status === 403) throw new Error("Google Drive refuse l'accès. Réessayez plus tard.");
+      if (!r.ok) throw new Error("Google Drive ne répond pas (erreur " + r.status + "). Réessayez plus tard.");
+      return r;
+    }, function () { throw new Error("Impossible de joindre Google Drive. Vérifiez la connexion internet."); });
+  }
+  function drvChercher() {
+    return drvFetch("https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&fields=files(id,modifiedTime)&q=" + encodeURIComponent("name='" + DRIVE_NOM + "'"))
+      .then(function (r) { return r.json(); }).then(function (j) { return (j.files || [])[0] || null; });
+  }
+  function drvLire(id) { return drvFetch("https://www.googleapis.com/drive/v3/files/" + id + "?alt=media").then(function (r) { return r.json(); }); }
+  function drvEnvoyer() {
+    var corps = JSON.stringify(Object.assign(donneesSauvegarde(), { envoyeLe: new Date().toISOString() }));
+    var req;
+    if (DRV.fichierId) req = drvFetch("https://www.googleapis.com/upload/drive/v3/files/" + DRV.fichierId + "?uploadType=media&fields=id,modifiedTime", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: corps });
+    else {
+      var fd = new FormData();
+      fd.append("metadata", new Blob([JSON.stringify({ name: DRIVE_NOM, parents: ["appDataFolder"], mimeType: "application/json" })], { type: "application/json" }));
+      fd.append("file", new Blob([corps], { type: "application/json" }));
+      req = drvFetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,modifiedTime", { method: "POST", body: fd });
+    }
+    return req.then(function (r) { return r.json(); }).then(function (f) {
+      DRV.fichierId = f.id; DRV.modifDistante = f.modifiedTime || ""; DRV.derniere = new Date().toISOString(); DRV.attente = false; drvSauver();
+    });
+  }
+  function drvRecuperer(f) {
+    return drvLire(f.id).then(function (d) {
+      appliquerSauvegarde(d);
+      DRV.fichierId = f.id; DRV.modifDistante = f.modifiedTime || ""; DRV.derniere = new Date().toISOString(); DRV.attente = false; drvSauver();
+      majCompteur(); return d;
+    });
+  }
+  function drvResume(d) { var n = (d && Array.isArray(d.candidatures)) ? d.candidatures.length : 0; return n + " candidature" + (n > 1 ? "s" : ""); }
+  function drvQuand(isoDT) { if (!isoDT) return ""; var d = new Date(isoDT); return lisible(iso(d)) + " à " + String(d.getHours()).padStart(2, "0") + " h " + String(d.getMinutes()).padStart(2, "0"); }
+  // Synchronisation complète, lancée par un appui (la fenêtre Google a besoin d'un geste de l'utilisateur)
+  function drvSynchroniser(activation) {
+    if (drvEnCours) return;
+    if (!DRIVE_CLIENT_ID) { annoncer("La synchronisation n'est pas encore activée dans cette version de Ferval."); return; }
+    if (!navigator.onLine) { annoncer("Pas de connexion internet. La synchronisation reprendra quand vous serez connecté."); return; }
+    drvEnCours = true; drvMessage = "Connexion à Google Drive…"; annoncer(drvMessage); if (/^reglages/.test(routeCourante)) rendre();
+    drvConnecter().then(drvChercher).then(function (f) {
+      var localVide = !liste.length;
+      if (!f) { drvMessage = "Envoi de vos données vers Google Drive…"; return drvEnvoyer().then(function () { return "Synchronisation activée. Vos données sont copiées dans votre Google Drive."; }); }
+      var distanteChangee = f.modifiedTime && f.modifiedTime !== DRV.modifDistante;
+      if (activation || !DRV.fichierId) {
+        return drvLire(f.id).then(function (d) {
+          if (localVide || window.confirm("Votre Google Drive contient déjà des données Ferval (" + drvResume(d) + ", synchronisées le " + drvQuand(f.modifiedTime) + ").\n\nOK : les récupérer sur cet appareil (elles remplacent les " + liste.length + " candidatures d'ici).\nAnnuler : garder les données de cet appareil et les copier dans Google Drive.")) {
+            appliquerSauvegarde(d); DRV.fichierId = f.id; DRV.modifDistante = f.modifiedTime; DRV.derniere = new Date().toISOString(); DRV.attente = false; drvSauver(); majCompteur();
+            return "Données récupérées depuis Google Drive : " + drvResume(d) + ".";
+          }
+          DRV.fichierId = f.id; return drvEnvoyer().then(function () { return "Synchronisation activée. Les données de cet appareil sont copiées dans Google Drive."; });
+        });
+      }
+      if (distanteChangee && DRV.attente) {
+        return drvLire(f.id).then(function (d) {
+          if (window.confirm("Vos données ont été modifiées sur un autre appareil (le " + drvQuand(f.modifiedTime) + ") ET sur celui-ci.\n\nOK : garder la version de l'autre appareil (" + drvResume(d) + ").\nAnnuler : garder la version de cet appareil (" + liste.length + " candidatures) et l'envoyer.")) {
+            appliquerSauvegarde(d); DRV.modifDistante = f.modifiedTime; DRV.derniere = new Date().toISOString(); DRV.attente = false; drvSauver(); majCompteur();
+            return "Version de l'autre appareil récupérée.";
+          }
+          return drvEnvoyer().then(function () { return "Version de cet appareil envoyée dans Google Drive."; });
+        });
+      }
+      if (distanteChangee) return drvRecuperer(f).then(function (d) { return "Données mises à jour depuis Google Drive : " + drvResume(d) + "."; });
+      if (DRV.attente) return drvEnvoyer().then(function () { return "Modifications envoyées dans Google Drive."; });
+      DRV.derniere = new Date().toISOString(); drvSauver(); return "Tout est déjà à jour.";
+    }).then(function (msg) {
+      DRV.actif = true; drvSauver(); drvEnCours = false; drvMessage = ""; rendre(); annoncer(msg);
+    }, function (e) {
+      drvEnCours = false; drvMessage = ""; rendre(); annoncer(e.message || "La synchronisation a échoué.");
+    });
+  }
+  // Envoi automatique pendant la session, tant que la connexion Google est valide
+  DRIVE_MODIF = function () {
+    if (!DRV.actif) return;
+    if (!DRV.attente) { DRV.attente = true; drvSauver(); }
+    clearTimeout(drvMinuteur);
+    drvMinuteur = setTimeout(function () {
+      if (!drvJetonValide() || drvEnCours || !navigator.onLine) return;
+      drvEnCours = true;
+      drvChercher().then(function (f) {
+        if (f && f.modifiedTime && f.modifiedTime !== DRV.modifDistante) { drvEnCours = false; return; } // changé ailleurs : on laissera l'utilisateur choisir
+        return drvEnvoyer().then(function () { drvEnCours = false; });
+      }).catch(function () { drvEnCours = false; });
+    }, 8000);
+  };
+  function drvDesactiver() {
+    if (!window.confirm("Arrêter la synchronisation sur cet appareil ? Vos données restent sur ce téléphone et la copie dans Google Drive n'est pas effacée.")) return;
+    try { if (drvJeton) google.accounts.oauth2.revoke(drvJeton, function () {}); } catch (x) {}
+    drvJeton = null; DRV = { actif: false, fichierId: "", derniere: "", modifDistante: "", attente: false }; drvSauver(); rendre(); annoncer("Synchronisation arrêtée sur cet appareil.");
+  }
+  function carteDrive() {
+    if (!DRIVE_CLIENT_ID) return null;
+    var etat = drvEnCours ? drvMessage || "Synchronisation en cours…" : DRV.actif
+      ? (DRV.derniere ? "Dernière synchronisation le " + drvQuand(DRV.derniere) + "." : "Synchronisation activée.") + (DRV.attente ? " Des modifications attendent d'être envoyées." : "")
+      : "Retrouvez vos candidatures, votre CV et vos réglages sur un autre téléphone ou un ordinateur. Ferval les range dans un dossier caché de votre propre Google Drive : il ne voit aucun de vos autres fichiers, et personne d'autre que vous n'y a accès.";
+    return carte("Synchronisation Google Drive", [
+      h("p", { class: "petit", role: "status", style: "margin:0 0 12px", text: etat }),
+      h("div", { class: "boutons" }, DRV.actif ? [
+        h("button", { type: "button", class: "primary full", text: drvEnCours ? "Synchronisation…" : "Synchroniser maintenant", onclick: function () { drvSynchroniser(false); } }),
+        h("button", { type: "button", class: "full", text: "Arrêter la synchronisation", onclick: drvDesactiver })
+      ] : [h("button", { type: "button", class: "primary full", text: drvEnCours ? "Connexion…" : "Activer avec mon compte Google", onclick: function () { drvSynchroniser(true); } })]),
+      h("p", { class: "muted petit", style: "margin:10px 0 0", text: "Votre compte Ferval (mot de passe, empreinte) n'est pas copié : sur un nouvel appareil, créez d'abord votre compte, puis activez la synchronisation." })
+    ]);
+  }
 
   function sansAccents(t) { return (t || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, ""); }
   function nomCourt(entreprise) { return (entreprise || "").replace(/\(.*?\)/g, " ").replace(/\b(sa|sas|sarl|groupe|group|france|cabinet|the)\b/gi, " ").replace(/\s+/g, " ").trim(); }
@@ -1554,7 +1691,7 @@
     var p = function (t) { return h("p", { style: "margin:0 0 10px", text: t }); };
     return { titre: "Confidentialité", retour: true, onglet: "profil", contenu: [
       carte("Vos données restent chez vous", [p("Toutes vos informations (candidatures, CV, lettres, notes, simulations d'entretien) sont enregistrées uniquement sur votre appareil. Elles ne sont pas stockées sur un serveur de l'application : nous ne pouvons ni les lire, ni les vendre, ni les partager. Seule exception : l'assistant IA, décrit plus bas, et seulement quand vous l'utilisez."), p("L'application ne contient ni publicité, ni outil de mesure d'audience, ni traceur."), p("Si vous désinstallez l'application ou effacez les données du navigateur, vos informations sont supprimées. Pensez à faire des sauvegardes depuis les Réglages.")]),
-      carte("Services extérieurs", [p("Les boutons de recherche d'offres ouvrent des sites extérieurs (France Travail, Indeed, HelloWork, APEC, Welcome to the Jungle, LinkedIn, Google). Leur utilisation est soumise à leurs propres conditions et politiques de confidentialité."), p("Le bouton « Ouvrir Claude » ouvre le service d'Anthropic : seul le texte que vous choisissez d'y coller lui est transmis."), p("La connexion à Gmail est une option avancée, désactivée par défaut. Si vous l'activez, la lecture de vos e-mails se fait directement entre votre appareil et Google, en lecture seule."), p("Assistant IA (optionnel) : quand vous touchez un bouton de l'assistant IA (par exemple « Analyser l'offre »), seul le nécessaire (l'annonce ou son lien et, si vous le choisissez, votre CV vitrine) est envoyé à l'assistant IA de Ferval, hébergé par Cloudflare, puis traité par un modèle d'IA. Ces textes servent uniquement à produire la réponse : ils ne sont pas conservés par Ferval et ne servent pas à entraîner l'IA. Vous donnez votre accord avant la première utilisation.")]),
+      carte("Services extérieurs", [p("Les boutons de recherche d'offres ouvrent des sites extérieurs (France Travail, Indeed, HelloWork, APEC, Welcome to the Jungle, LinkedIn, Google). Leur utilisation est soumise à leurs propres conditions et politiques de confidentialité."), p("Le bouton « Ouvrir Claude » ouvre le service d'Anthropic : seul le texte que vous choisissez d'y coller lui est transmis."), p("La connexion à Gmail est une option avancée, désactivée par défaut. Si vous l'activez, la lecture de vos e-mails se fait directement entre votre appareil et Google, en lecture seule."), p("Assistant IA (optionnel) : quand vous touchez un bouton de l'assistant IA (par exemple « Analyser l'offre »), seul le nécessaire (l'annonce ou son lien et, si vous le choisissez, votre CV vitrine) est envoyé à l'assistant IA de Ferval, hébergé par Cloudflare, puis traité par un modèle d'IA. Ces textes servent uniquement à produire la réponse : ils ne sont pas conservés par Ferval et ne servent pas à entraîner l'IA. Vous donnez votre accord avant la première utilisation."), p("Synchronisation Google Drive (optionnelle) : si vous l'activez, une copie de vos données Ferval (candidatures, CV, réglages) est enregistrée dans un dossier caché de votre propre Google Drive, réservé à Ferval. Ferval ne voit aucun de vos autres fichiers, et l'éditeur de Ferval n'a pas accès à cette copie. Vous pouvez arrêter la synchronisation à tout moment dans les Réglages, et supprimer la copie depuis les paramètres de votre Google Drive (Gérer les applications).")]),
       carte("Vos droits", [p("Vous pouvez à tout moment exporter vos données (Réglages, Sauvegarder) ou les supprimer définitivement (Profil, Supprimer mon compte)."), h("p", { class: "editeur" }, [h("span", { text: "Éditeur : " + EDITEUR.nom }), h("br"), h("span", { class: "ligne-contact" }, ["Contact : ", h("a", { href: "mailto:" + EDITEUR.contact, text: EDITEUR.contact })])]), p("Vous pouvez aussi adresser une réclamation à la CNIL (cnil.fr).")])] };
   }
 
@@ -1811,7 +1948,12 @@
     var dues = liste.filter(relanceDue);
     var msgP = pct >= 100 ? "Objectif atteint, félicitations !" : pct >= 75 ? "Félicitations !" : pct >= 40 ? "Bon rythme, continuez !" : cetteSemaine ? "C'est parti !" : "Lancez votre semaine !";
     var out = [];
+    var drvVieux = DRV.actif && DRIVE_CLIENT_ID && !drvJetonValide() && (DRV.attente || !DRV.derniere || Date.now() - new Date(DRV.derniere).getTime() > 6 * 3600000);
+    var carteSync = drvVieux ? h("section", { class: "carte", "aria-labelledby": "sync-t" }, [h("h2", { id: "sync-t", class: "petit-titre", style: "margin:0 0 6px", text: "Synchronisation" }),
+      h("p", { class: "petit", style: "margin:0 0 10px", text: DRV.attente ? "Des modifications de cet appareil ne sont pas encore copiées dans Google Drive." : "Mettez Ferval à jour avec vos autres appareils." }),
+      h("button", { type: "button", class: "full", text: drvEnCours ? "Synchronisation…" : "Synchroniser maintenant", onclick: function () { drvSynchroniser(false); } })]) : null;
     out.push(h("section", { class: "hero", "aria-labelledby": "hero-t" }, [h("div", null, [h("h2", { id: "hero-t", text: "Bonjour" + (PROFIL.prenom ? " " + joliPrenom() : "") + " ! 👋" }), h("p", { text: "Prête à décrocher votre prochain emploi ?" })]), illu("bureau", "hero-illu")]));
+    if (carteSync) out.push(carteSync);
     out.push(h("a", { class: "carte progression-carte", href: "#stats", "aria-label": "Votre progression cette semaine : " + pct + " %, " + cetteSemaine + " candidature(s) envoyée(s) sur un objectif de " + obj + ". " + msgP + " Voir les statistiques." }, [
       anneau(pct, 92, "var(--brand-2)", pct + " %"), h("span", { class: "pg-txt", "aria-hidden": "true" }, [h("span", { class: "muted", text: "Votre progression" }), h("strong", { class: pct >= 75 ? "ok" : "", text: msgP }), h("small", { class: "muted", text: cetteSemaine + " envoyée(s) sur " + obj + " cette semaine" })]), ico("chevron", "chev")]));
     var tuile = function (n, label, icon, coul, href) { return h("li", null, [h("a", { class: "tuile", href: href, style: "--tc:" + coul }, [ico(icon), h("strong", { text: String(n) }), h("span", { text: label })])]); };
@@ -1990,8 +2132,11 @@
     var a = document.createElement("a"); a.href = url; a.download = nom; document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
   }
+  function donneesSauvegarde() {
+    return { version: 3, profil: PROFIL, reglages: REG, banque: (function () { try { return JSON.parse(lireLS(CLE_BANQUE) || "null") || undefined; } catch (e) { return undefined; } })(), gmail: { clientId: GM.clientId }, cv: cvVide() ? undefined : CV, candidatures: liste };
+  }
   function sauvegarder() {
-    telecharger("sauvegarde-" + slug(APP_NOM).toLowerCase() + "-" + iso(aujourdHui()) + ".json", JSON.stringify({ version: 3, profil: PROFIL, reglages: REG, banque: (function () { try { return JSON.parse(lireLS(CLE_BANQUE) || "null") || undefined; } catch (e) { return undefined; } })(), gmail: { clientId: GM.clientId }, cv: cvVide() ? undefined : CV, candidatures: liste }, null, 2), "application/json");
+    telecharger("sauvegarde-" + slug(APP_NOM).toLowerCase() + "-" + iso(aujourdHui()) + ".json", JSON.stringify(donneesSauvegarde(), null, 2), "application/json");
     ecrireLS(CLE_SAUV, iso(aujourdHui())); annoncer("Sauvegarde téléchargée dans le dossier Téléchargements."); rendre();
   }
   function exporterCSV() {
@@ -2011,6 +2156,18 @@
         var d = JSON.parse(r.result), arr = Array.isArray(d) ? d : d.candidatures;
         if (!Array.isArray(arr)) throw new Error("format");
         if (liste.length && !window.confirm("Remplacer les " + liste.length + " candidatures de ce téléphone par les " + arr.length + " de la sauvegarde ?")) { e.target.value = ""; return; }
+        appliquerSauvegarde(d);
+        enregistrer(); rendre(); annoncer("Sauvegarde restaurée : " + liste.length + " candidatures.");
+      } catch (err) { annoncer("Ce fichier n'est pas une sauvegarde valide."); }
+      e.target.value = "";
+    };
+    r.readAsText(f);
+  }
+  function appliquerSauvegarde(d) {
+    var arr = Array.isArray(d) ? d : d.candidatures;
+    if (!Array.isArray(arr)) throw new Error("format");
+    var avant = DRIVE_MODIF; DRIVE_MODIF = null;
+    try {
         liste = arr.map(function (c) { c.id = c.id || nouvelId(); return normaliser(c); });
         if (d.profil) { Object.keys(PROFIL).forEach(function (k) { if (d.profil[k]) PROFIL[k] = d.profil[k]; }); ecrireLS(CLE_PROFIL, JSON.stringify(PROFIL)); }
         if (d.banque && Array.isArray(d.banque.general)) { ecrireLS(CLE_BANQUE, JSON.stringify(d.banque)); BANQUE = fusionnerBanque(d.banque); }
@@ -2018,11 +2175,8 @@
         if (d.reglages && Array.isArray(d.reglages.types) && d.reglages.types.length) TYPES = d.reglages.types.slice();
         if (d.gmail && d.gmail.clientId) { GM.clientId = d.gmail.clientId; gmSauver(); }
         if (d.reglages) { Object.keys(REG).forEach(function (k) { if (d.reglages[k] != null) REG[k] = d.reglages[k]; }); ecrireLS(CLE_REG, JSON.stringify(REG)); }
-        enregistrer(); rendre(); annoncer("Sauvegarde restaurée : " + liste.length + " candidatures.");
-      } catch (err) { annoncer("Ce fichier n'est pas une sauvegarde valide."); }
-      e.target.value = "";
-    };
-    r.readAsText(f);
+        ecrireLS(CLE, JSON.stringify(liste));
+    } finally { DRIVE_MODIF = avant; }
   }
 
   /* ================= Agenda ================= */
