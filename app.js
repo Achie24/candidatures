@@ -1367,7 +1367,9 @@
     try {
       var p = new URLSearchParams(location.search), t = p.get("titre") || "", x = p.get("texte") || "", u = p.get("lien") || "";
       if (t || x || u) {
-        if (!u) { var mu = x.match(/https?:\/\/\S+/); if (mu) { u = mu[0]; x = x.replace(u, "").trim(); } }
+        if (!u) { var mu = (x + " " + t).match(/https?:\/\/\S+/); if (mu) u = mu[0]; }
+        var sansLien = function (v) { return (v || "").replace(/(lien inclus|lien)\s*:?\s*https?:\/\/\S+/gi, "").replace(/https?:\/\/\S+/g, "").replace(/^["'«\s]+|["'»\s]+$/g, "").trim(); };
+        t = sansLien(t); x = sansLien(x);
         u = nettoyerLien(u);
         PARTAGE = { titre: t, texte: x, lien: u };
         // Nouvelle annonce partagée : elle remplace le brouillon précédent
@@ -1396,8 +1398,9 @@
   }
   function devinerPoste(titre, texte) {
     var t = (titre || "").split(/\s[-–|]\s/)[0].replace(/^(offre d'emploi|offre|emploi|job)\s*:?\s*/i, "").trim();
+    if (/https?:|lien inclus|^\d+\s+offres?\b|^offre n°/i.test(t)) t = "";
     if (t && t.length <= 90) return t;
-    var l = (texte || "").split(/\r?\n/).map(function (x) { return x.trim(); }).filter(Boolean)[0] || "";
+    var l = (texte || "").split(/\r?\n/).map(function (x) { return x.trim(); }).filter(function (x) { return x && !/^offre n°|https?:|lien inclus/i.test(x); })[0] || "";
     return l.length <= 90 ? l : "";
   }
   function devinerEntreprise(titre, texte) {
@@ -1471,10 +1474,10 @@
         annoncer("Annonce lue : " + [fp.value, fe.value].filter(Boolean).join(", chez ") + ". Vérifiez, puis touchez « Ajouter et analyser avec l'IA ».");
       }, function (e) {
         lectureEnCours = false; bLire.textContent = "Lire l'annonce depuis le lien"; bLire.removeAttribute("aria-disabled");
-        annoncer(e.message);
+        annoncer(e.message + (auto && ft.value.trim().length >= 80 ? " Le texte reçu avec le partage a été gardé." : ""));
       });
     };
-    if (PARTAGE && !PARTAGE.lu && PARTAGE.lien && (BROUILLON.texte || "").trim().length < 80 && IA_URL) {
+    if (PARTAGE && !PARTAGE.lu && PARTAGE.lien && IA_URL) {
       PARTAGE.lu = true; fu.value = PARTAGE.lien;
       setTimeout(function () { lireLien(true); }, 600);
     }
