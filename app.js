@@ -1187,7 +1187,7 @@
   function iaAppel(tache, donnees) {
     if (!IA_URL) return Promise.reject(new Error("L'assistant IA n'est pas encore activé dans cette version de Ferval."));
     if (!navigator.onLine) return Promise.reject(new Error("Pas de connexion internet. L'assistant IA a besoin d'internet."));
-    var ctrl = window.AbortController ? new AbortController() : null, minuteur = ctrl ? setTimeout(function () { ctrl.abort(); }, 90000) : null;
+    var ctrl = window.AbortController ? new AbortController() : null, minuteur = ctrl ? setTimeout(function () { ctrl.abort(); }, tache === "lire_annonce" ? 50000 : 90000) : null;
     return fetch(IA_URL, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ tache: tache, langue: LANGUE, donnees: donnees }), signal: ctrl ? ctrl.signal : undefined })
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok || !j.texte) throw new Error(j.erreur || "L'assistant IA est indisponible pour le moment."); return j; }); },
         function (e) { throw new Error(e && e.name === "AbortError" ? "L'assistant IA met trop de temps à répondre. Réessayez." : "Impossible de joindre l'assistant IA. Vérifiez votre connexion."); })
@@ -1457,13 +1457,15 @@
     ft.addEventListener("change", completer);
     var lieuLu = "", lectureEnCours = false;
     var bLire = h("button", { type: "button", class: "full", style: "margin-top:8px", text: "Lire l'annonce depuis le lien", onclick: function () { lireLien(false); } });
+    var etatLire = h("p", { class: "petit", role: "status", style: "margin:6px 0 0" });
+    var dire = function (t) { etatLire.textContent = t; annoncer(t); };
     var lireLien = function (auto) {
       var u = fu.value.trim();
-      if (lectureEnCours) return;
-      if (!/^https?:\/\/\S+\.\S+/i.test(u)) { annoncer("Collez d'abord le lien complet de l'annonce, qui commence par https://"); fu.focus(); return; }
+      if (lectureEnCours) { dire("Lecture déjà en cours. Patientez quelques secondes."); return; }
+      if (!/^https?:\/\/\S+\.\S+/i.test(u)) { dire("Collez d'abord le lien complet de l'annonce, qui commence par https://"); fu.focus(); return; }
       if (!auto && ft.value.trim().length >= 80 && !window.confirm("Remplacer le texte de l'annonce déjà collé par celui du site ?")) return;
       lectureEnCours = true; bLire.textContent = "Lecture en cours…"; bLire.setAttribute("aria-disabled", "true");
-      annoncer("Lecture de l'annonce sur le site. Patientez quelques secondes.");
+      dire("Lecture de l'annonce sur le site. Patientez quelques secondes.");
       iaAppel("lire_annonce", { url: u }).then(function (j) {
         lectureEnCours = false; bLire.textContent = "Lire l'annonce depuis le lien"; bLire.removeAttribute("aria-disabled");
         ft.value = j.texte;
@@ -1471,10 +1473,10 @@
         if (j.poste && (auto || PARTAGE || !fp.value.trim())) fp.value = j.poste;
         if (j.lieu) lieuLu = j.lieu;
         completer();
-        annoncer("Annonce lue : " + [fp.value, fe.value].filter(Boolean).join(", chez ") + ". Vérifiez, puis touchez « Ajouter et analyser avec l'IA ».");
+        dire("Annonce lue : " + [fp.value, fe.value].filter(Boolean).join(", chez ") + ". Vérifiez, puis touchez « Ajouter et analyser avec l'IA ».");
       }, function (e) {
         lectureEnCours = false; bLire.textContent = "Lire l'annonce depuis le lien"; bLire.removeAttribute("aria-disabled");
-        annoncer(e.message + (auto && ft.value.trim().length >= 80 ? " Le texte reçu avec le partage a été gardé." : ""));
+        dire(e.message + (auto && ft.value.trim().length >= 80 ? " Le texte déjà présent a été gardé." : ""));
       });
     };
     if (PARTAGE && !PARTAGE.lu && PARTAGE.lien && IA_URL) {
@@ -1499,7 +1501,7 @@
       h("div", { class: "champs deux" }, [
         h("div", { class: "field" }, [h("label", { for: "of-ent", text: "Entreprise" }), fe]),
         h("div", { class: "field" }, [h("label", { for: "of-poste", text: "Intitulé du poste" }), fp]),
-        h("div", { class: "field full" }, [h("label", { for: "of-lien", text: "Lien de l'annonce" }), fu, bLire]),
+        h("div", { class: "field full" }, [h("label", { for: "of-lien", text: "Lien de l'annonce" }), fu, bLire, etatLire]),
         h("div", { class: "field" }, [h("label", { for: "of-type", text: "Catégorie" }), ftype]),
         h("div", { class: "field full" }, [h("label", { for: "of-texte", text: "Texte de l'annonce" }), ft, h("p", { id: "of-texte-aide", class: "muted petit", style: "margin:4px 0 0", text: "Rempli automatiquement depuis le lien. Avec LinkedIn et Indeed, copiez le texte de l'annonce et touchez « Coller l'annonce »." })])]),
       h("div", { class: "boutons", style: "margin-top:12px" }, [
