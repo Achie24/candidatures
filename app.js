@@ -499,7 +499,7 @@
       ]),
       h("div", { class: "field", style: "margin-top:12px" }, [h("label", { for: "f-import", text: "Restaurer une sauvegarde (fichier .json)" }), imp])
     ]));
-    out.push(carte("À propos", [h("p", { class: "muted petit", style: "margin:0 0 8px", text: APP_NOM + ", version 4. Fonctionne sans connexion. Vos données restent sur ce téléphone : elles ne sont envoyées à aucun serveur." }), h("a", { href: "#confidentialite", text: "Confidentialité et mentions légales" })]));
+    out.push(carte("À propos", [h("p", { class: "muted petit", style: "margin:0 0 8px", text: APP_NOM + ", version 5. Fonctionne sans connexion. Vos données restent sur ce téléphone. Seul l'assistant IA, quand vous l'utilisez, reçoit le texte nécessaire." }), h("p", { style: "margin:0" }, [h("a", { href: "#conditions", text: "Conditions d'utilisation" }), " · ", h("a", { href: "#confidentialite", text: "Confidentialité" })])]));
     return { titre: "Réglages", onglet: "profil", retour: true, contenu: out };
   }
   /* ================= Réponses par e-mail (Gmail, lecture seule) ================= */
@@ -1542,6 +1542,14 @@
     var corps = "Bonjour,\n\nCe que j'aime dans " + APP_NOM + " :\n\n\nCe qui ne marche pas ou me gêne :\n\n\nMon idée pour l'améliorer :\n\n\n---\nVersion de l'application : " + APP_VERSION + "\nAppareil : " + tel + "\n(Ces deux lignes nous aident à comprendre un éventuel problème.)";
     return "mailto:" + EDITEUR.contact + "?subject=" + encodeURIComponent("Mon avis sur " + APP_NOM) + "&body=" + encodeURIComponent(corps);
   }
+  var CGU_TEXTE = [["Objet", ["Ces conditions encadrent l'utilisation de l'application Ferval, éditée par Ferval (contact : ferval.contact@gmail.com). En créant un compte, vous les acceptez."]], ["Le service", ["Ferval vous aide à chercher des offres d'emploi, suivre vos candidatures, préparer votre CV, vos lettres de motivation et vos entretiens. L'application est gratuite.", "Ferval est un projet indépendant. Il n'est lié ni à France Travail, ni aux sites d'emploi, ni aux employeurs. Ferval ne garantit pas l'obtention d'un entretien ou d'un emploi."]], ["Votre compte", ["Votre compte est créé et enregistré uniquement sur votre appareil. Vous êtes responsable de votre mot de passe et de vos sauvegardes.", "Si vous perdez votre appareil, si vous effacez les données du navigateur, ou si vous oubliez à la fois votre mot de passe et votre réponse de secours, Ferval ne peut pas récupérer vos données. Faites des sauvegardes régulières depuis les Réglages."]], ["L'assistant IA", ["Les analyses et les textes proposés par l'assistant IA sont produits automatiquement et peuvent contenir des erreurs. Relisez-les et vérifiez-les toujours avant d'envoyer une candidature. Vous restez responsable des documents que vous envoyez.", "L'assistant est réservé à votre recherche d'emploi. Il est interdit de l'utiliser de façon automatisée ou abusive. Son utilisation peut être limitée chaque jour, suspendue ou modifiée."]], ["Vos engagements", ["Vous vous engagez à indiquer des informations exactes dans vos CV et vos candidatures, à ne pas utiliser Ferval pour une activité illégale, frauduleuse ou nuisible à autrui, et à respecter les conditions des sites d'emploi que vous consultez."]], ["Sites et services extérieurs", ["Ferval contient des liens vers des sites extérieurs (sites d'emploi, Google, Claude…) et peut lire des annonces publiées par d'autres. Ferval n'est pas responsable de leur contenu ni de l'exactitude des annonces.", "Méfiez-vous des annonces qui vous demandent de l'argent ou vos coordonnées bancaires : un vrai employeur ne le fait jamais."]], ["Propriété", ["L'application, son nom, son logo et ses contenus (textes, questions d'entretien, conseils) appartiennent à l'éditeur. Vos données et vos documents restent à vous."]], ["Disponibilité et responsabilité", ["Ferval est fourni tel quel. L'éditeur fait de son mieux pour que l'application fonctionne bien, mais ne peut garantir l'absence d'erreurs ni une disponibilité permanente. Le service peut être interrompu pour maintenance ou mise à jour."]], ["Données personnelles", ["Le traitement de vos données est décrit dans la politique de confidentialité."]], ["Modifications", ["Ces conditions peuvent évoluer. La date de dernière mise à jour figure en haut de cette page. Si vous continuez à utiliser Ferval après une modification, vous acceptez la nouvelle version."]], ["Droit applicable et contact", ["Ces conditions sont soumises au droit français. En cas de difficulté, écrivez-nous d'abord à ferval.contact@gmail.com pour trouver une solution à l'amiable."]]];
+  function ecranConditions() {
+    var cartes = CGU_TEXTE.map(function (s) {
+      if (s[0] === "Données personnelles") return carte(s[0], [h("p", { style: "margin:0" }, ["Le traitement de vos données est décrit dans la ", h("a", { href: "#confidentialite", text: "politique de confidentialité" }), "."])]);
+      return carte(s[0], s[1].map(function (t) { return h("p", { style: "margin:0 0 10px", text: t }); }));
+    });
+    return { titre: "Conditions d'utilisation", retour: true, onglet: "profil", contenu: [h("p", { class: "muted petit", style: "margin:0 0 8px", text: "Dernière mise à jour : 30 novembre 2026" })].concat(cartes) };
+  }
   function ecranConfidentialite() {
     var p = function (t) { return h("p", { style: "margin:0 0 10px", text: t }); };
     return { titre: "Confidentialité", retour: true, onglet: "profil", contenu: [
@@ -1699,7 +1707,7 @@
       illu("bureau", "grand"),
       apercu ? h("a", { class: "bouton primary full", href: "#profil", text: "Retour à mon profil" }) : h("a", { class: "bouton primary full", href: "#inscription" }, [h("span", { text: "Créer mon compte" }), ico("chevron")]),
       apercu ? null : h("label", { class: "bouton full", for: "intro-import" }, ["Restaurer une sauvegarde"]), apercu ? null : imp,
-      h("p", { class: "intro-legal" }, ["En poursuivant, vous acceptez nos ", h("a", { href: "#confidentialite", text: "conditions d'utilisation et notre politique de confidentialité" }), "."])])] };
+      h("p", { class: "intro-legal" }, ["En poursuivant, vous acceptez nos ", h("a", { href: "#conditions", text: "conditions d'utilisation" }), " et notre ", h("a", { href: "#confidentialite", text: "politique de confidentialité" }), "."])])] };
   }
   function ecranInscription() {
     var f = function (k, label, type, auto, val) { var el = h("input", { id: "i-" + k, type: type || "text", autocomplete: auto || "off" }); el.value = val || ""; return h("div", { class: "field" }, [h("label", { for: "i-" + k, text: label }), el]); };
@@ -1731,7 +1739,7 @@
         champMdp("i-mdp", "Mot de passe (8 caractères minimum)", "new-password"), champMdp("i-mdp2", "Confirmer le mot de passe", "new-password"),
         f("metier", "Métier recherché (facultatif)", "text", "off", PROFIL.metier),
         h("fieldset", { class: "secours" }, [h("legend", { text: "Pour retrouver votre compte en cas d'oubli" }), h("div", { class: "field" }, [h("label", { for: "i-q", text: "Question de secours" }), q]), f("rep", "Votre réponse", "text", "off")])]),
-      h("label", { class: "check cgu", for: "i-cgu" }, [cgu, h("span", null, ["J'accepte les ", h("a", { href: "#confidentialite", text: "conditions d'utilisation et la politique de confidentialité" })])]),
+      h("label", { class: "check cgu", for: "i-cgu" }, [cgu, h("span", null, ["J'accepte les ", h("a", { href: "#conditions", text: "conditions d'utilisation" }), " et la ", h("a", { href: "#confidentialite", text: "politique de confidentialité" })])]),
       msg, h("button", { type: "submit", class: "primary full", text: "Créer mon compte" }),
       h("p", { class: "auth-pied muted petit", text: "Votre compte et vos données restent sur ce téléphone. Rien n'est envoyé sur internet." })])] };
   }
@@ -1890,7 +1898,8 @@
         GM.clientId ? item("#emails", "mail", "Réponses par e-mail", "Gmail") : null,
         h("li", null, [h("a", { class: "menu-item", href: lienAvis() }, [h("span", { class: "acces-ico" }, [ico("bulle")]), h("span", { class: "mi-txt" }, [h("strong", { text: "Donner mon avis" }), h("small", { text: "Une idée, un problème ? Écrivez-nous" })]), ico("chevron", "chev")])]),
         item("#partager", "partage", "Partager Ferval", "QR code et lien à envoyer"),
-        item("#confidentialite", "bouclier", "Conditions et confidentialité"),
+        item("#conditions", "bouclier", "Conditions d'utilisation"),
+        item("#confidentialite", "bouclier", "Confidentialité"),
         item("#bienvenue", "mallette", "Revoir la présentation")]),
       h("section", { class: "carte langue-carte", "aria-label": "Langue / Language" }, [h("p", { class: "langue-titre", translate: "no", text: "Langue / Language" }), choixLangue()]),
       h("ul", { class: "menu carte", "aria-label": "Compte" }, [item("#profil-supprimer", "corbeille", "Supprimer mon compte", "Efface le compte et toutes les données")]),
@@ -2381,7 +2390,7 @@
   function rendre(focusTitre) {
     arreterChrono(); if ("speechSynthesis" in window) { try { speechSynthesis.cancel(); } catch (x) {} }
     var hsh = (location.hash || "#accueil").slice(1), m, e;
-    if (!VERR.actif) e = hsh === "inscription" ? ecranInscription() : hsh === "confidentialite" ? ecranConfidentialite() : ecranIntro(false);
+    if (!VERR.actif) e = hsh === "inscription" ? ecranInscription() : hsh === "confidentialite" ? ecranConfidentialite() : hsh === "conditions" ? ecranConditions() : ecranIntro(false);
     else if (VERROUILLE) e = ecranVerrou();
     else if (hsh === "profil") e = ecranProfilMenu();
     else if (hsh === "profil-infos") e = ecranProfilInfos();
@@ -2400,6 +2409,7 @@
     else if (hsh === "emails") e = ecranEmails();
     else if (hsh === "offres") e = ecranOffres();
     else if (hsh === "confidentialite") e = ecranConfidentialite();
+    else if (hsh === "conditions") e = ecranConditions();
     else if (hsh === "cv") e = ecranCV();
     else if ((m = hsh.match(/^adapter-(.+)$/))) e = ecranAdapter(m[1]);
     else if ((m = hsh.match(/^analyse-(.+)$/))) e = ecranAnalyseIA(m[1]);

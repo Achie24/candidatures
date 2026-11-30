@@ -4,8 +4,21 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#172a86">
-<meta name="description" content="Trouvez des offres, suivez vos candidatures, adaptez votre CV et préparez vos entretiens.">
-<title>Ferval</title>
+<meta name="description" content="Ferval, l'application gratuite pour trouver des offres d'emploi, suivre vos candidatures, adapter votre CV à chaque annonce et préparer vos entretiens.">
+<title>Ferval – Candidatures, CV et entretiens</title>
+<link rel="canonical" href="https://achie24.github.io/candidatures/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Ferval">
+<meta property="og:title" content="Ferval – Postuler · Suivre · Réussir">
+<meta property="og:description" content="L'application gratuite pour trouver des offres, suivre vos candidatures, adapter votre CV et préparer vos entretiens.">
+<meta property="og:url" content="https://achie24.github.io/candidatures/">
+<meta property="og:image" content="https://achie24.github.io/candidatures/apercu-ferval.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Logo Ferval avec le slogan Postuler, Suivre, Réussir">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:locale:alternate" content="en_GB">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -14,7 +27,7 @@
   :root {
     --bg: #eef0fb; --card: #ffffff; --ink: #121a3b; --muted: #555e82; --line: #dde2f2;
     --brand: #172a86; --brand-2: #2440b8; --brand-ink: #ffffff; --soft: #e6ebff; --soft-2: #f4f6ff;
-    --accent: #1f3aa6; --accent-ink: #ffffff; --link: #1f3aa6; --focus: #f2a900; --danger: #b3261e; --ok: #15803d;
+    --accent: #1f3aa6; --accent-ink: #ffffff; --link: #1f3aa6; --focus: #b45309; --danger: #b3261e; --ok: #15803d;
     --or: #f2a900; --row-alt: #f4f6ff; --warn-bg: #fff6e0; --warn-line: #f2b705;
     --ombre: 0 6px 20px rgba(23,42,134,.08);
     --s-chercher-bg: #eceff6; --s-chercher-fg: #3f4a5a; --s-prete-bg: #e0e7ff; --s-prete-fg: #2a3a99;
@@ -150,6 +163,7 @@
   .boutons { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .boutons .full { grid-column: 1 / -1; }
   :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+  body.p-accueil .topbar :focus-visible { outline-color: #ffc533; }
   .filtres { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
   .filtres .full { grid-column: 1 / -1; }
   .check { display: flex; gap: 10px; align-items: center; min-height: 44px; font-weight: 600; }
