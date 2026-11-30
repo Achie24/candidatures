@@ -1182,7 +1182,7 @@
   var IA_URL = "https://ferval-ia.ferval-contact.workers.dev";   // adresse du cerveau, à remplir après sa mise en ligne
   var CLE_IA = "suivi-candidatures-valerie-ia";
   var IA_ACCORD = lireLS(CLE_IA) === "oui";
-  var iaEnCours = false;
+  var iaEnCours = false, IA_AUTO = null;
   function iaDemander(tache, donnees) { return iaAppel(tache, donnees).then(function (j) { return j.texte; }); }
   function iaAppel(tache, donnees) {
     if (!IA_URL) return Promise.reject(new Error("L'assistant IA n'est pas encore activé dans cette version de Ferval."));
@@ -1268,6 +1268,7 @@
           h("button", { type: "button", text: "Copier l'analyse", onclick: function () { copierTexte(c.analyseIA.texte, "Analyse copiée."); } }),
           h("a", { class: "bouton", href: "#adapter-" + c.id, text: "Adapter mon CV à cette offre" })])])));
     }
+    if (IA_AUTO === c.id) { IA_AUTO = null; setTimeout(function () { if (document.body.contains(bouton)) bouton.click(); }, 500); }
     return { titre: titre, retour: true, onglet: "candidatures", contenu: out };
   }
   function ecranAdapter(id) {
@@ -1369,10 +1370,8 @@
         if (!u) { var mu = x.match(/https?:\/\/\S+/); if (mu) { u = mu[0]; x = x.replace(u, "").trim(); } }
         u = nettoyerLien(u);
         PARTAGE = { titre: t, texte: x, lien: u };
-        if (u && !BROUILLON.lien) BROUILLON.lien = u;
-        if (x.length > 150) BROUILLON.texte = BROUILLON.texte ? BROUILLON.texte + "\n\n" + x : x;
-        if (!BROUILLON.poste) BROUILLON.poste = devinerPoste(t, x.length > 150 ? x : "");
-        if (!BROUILLON.ent) BROUILLON.ent = devinerEntreprise(t, x.length > 150 ? x : "");
+        // Nouvelle annonce partagée : elle remplace le brouillon précédent
+        BROUILLON = { ent: devinerEntreprise(t, x.length > 150 ? x : ""), poste: devinerPoste(t, x.length > 150 ? x : ""), lien: u, texte: x.length > 150 ? x : "" };
         sauverBrouillon();
         history.replaceState(null, "", location.pathname + "#offres-ajout");
       }
@@ -1447,34 +1446,64 @@
       navigator.clipboard.readText().then(function (t) {
         t = (t || "").trim();
         if (!t) { annoncer("Le presse-papiers est vide. Copiez d'abord le texte de l'annonce."); return; }
-        if (/^https?:\/\/\S+$/.test(t)) { fu.value = nettoyerLien(t); memo(); annoncer("Lien collé. Copiez maintenant le texte de l'annonce, puis touchez de nouveau « Coller l'annonce »."); return; }
+        if (/^https?:\/\/\S+$/.test(t)) { fu.value = nettoyerLien(t); memo(); if (IA_URL) { lireLien(true); return; } annoncer("Lien collé. Copiez maintenant le texte de l'annonce, puis touchez de nouveau « Coller l'annonce »."); return; }
         ft.value = ft.value.trim() ? ft.value.trim() + "\n\n" + t : t; completer(); annoncer("Annonce collée (" + t.length + " caractères). Vérifiez l'entreprise et le poste."); fe.value ? fp.focus() : fe.focus();
       }, function () { ft.focus(); annoncer("L'application n'a pas pu lire le presse-papiers. Appuyez longuement dans le champ « Texte de l'annonce », puis choisissez « Coller »."); });
     };
     var ftype = h("select", { id: "of-type" }, TYPES.map(function (t) { return h("option", { value: t, text: t }); }));
     ft.addEventListener("change", completer);
-    var ajouter = function (adapterEnsuite) {
+    var lieuLu = "", lectureEnCours = false;
+    var bLire = h("button", { type: "button", class: "full", style: "margin-top:8px", text: "Lire l'annonce depuis le lien", onclick: function () { lireLien(false); } });
+    var lireLien = function (auto) {
+      var u = fu.value.trim();
+      if (lectureEnCours) return;
+      if (!/^https?:\/\/\S+\.\S+/i.test(u)) { annoncer("Collez d'abord le lien complet de l'annonce, qui commence par https://"); fu.focus(); return; }
+      if (!auto && ft.value.trim().length >= 80 && !window.confirm("Remplacer le texte de l'annonce déjà collé par celui du site ?")) return;
+      lectureEnCours = true; bLire.textContent = "Lecture en cours…"; bLire.setAttribute("aria-disabled", "true");
+      annoncer("Lecture de l'annonce sur le site. Patientez quelques secondes.");
+      iaAppel("lire_annonce", { url: u }).then(function (j) {
+        lectureEnCours = false; bLire.textContent = "Lire l'annonce depuis le lien"; bLire.removeAttribute("aria-disabled");
+        ft.value = j.texte;
+        if (j.entreprise && (auto || PARTAGE || !fe.value.trim())) fe.value = j.entreprise;
+        if (j.poste && (auto || PARTAGE || !fp.value.trim())) fp.value = j.poste;
+        if (j.lieu) lieuLu = j.lieu;
+        completer();
+        annoncer("Annonce lue : " + [fp.value, fe.value].filter(Boolean).join(", chez ") + ". Vérifiez, puis touchez « Ajouter et analyser avec l'IA ».");
+      }, function (e) {
+        lectureEnCours = false; bLire.textContent = "Lire l'annonce depuis le lien"; bLire.removeAttribute("aria-disabled");
+        annoncer(e.message);
+      });
+    };
+    if (PARTAGE && !PARTAGE.lu && PARTAGE.lien && (BROUILLON.texte || "").trim().length < 80 && IA_URL) {
+      PARTAGE.lu = true; fu.value = PARTAGE.lien;
+      setTimeout(function () { lireLien(true); }, 600);
+    }
+    var ajouter = function (adapterEnsuite, analyserEnsuite) {
       if (!fe.value.trim()) { annoncer("Indiquez le nom de l'entreprise."); fe.focus(); return; }
       if (!fp.value.trim()) { annoncer("Indiquez l'intitulé du poste."); fp.focus(); return; }
       var c = vierge(); c.entreprise = fe.value.trim(); c.poste = fp.value.trim(); c.url = fu.value.trim(); c.offre = ft.value.trim(); c.type = ftype.value;
-      c.canal = siteDe(c.url); c.lieu = RECH.l || ""; c.contrat = RECH.c || ""; c.preparee = iso(aujourdHui());
+      c.canal = siteDe(c.url); c.lieu = lieuLu || RECH.l || ""; c.contrat = RECH.c || ""; c.preparee = iso(aujourdHui());
       journal(c, "Annonce ajoutée" + (c.canal ? " depuis " + c.canal : ""));
       liste.push(c); enregistrer(); PARTAGE = null; BROUILLON = { ent: "", poste: "", lien: "", texte: "" }; sauverBrouillon();
       if (adapterEnsuite && c.offre.length < 80) { liste.pop(); enregistrer(); BROUILLON = { ent: c.entreprise, poste: c.poste, lien: c.url, texte: c.offre }; sauverBrouillon(); annoncer("Il manque le texte de l'annonce : copiez-le sur le site, puis touchez « Coller l'annonce »."); ft.focus(); return; }
+      if (analyserEnsuite) { IA_AUTO = c.id; location.hash = "#analyse-" + c.id; return; }
       location.hash = adapterEnsuite ? "#adapter-" + c.id : "#fiche-" + c.id;
       setTimeout(function () { annoncer("Candidature " + c.entreprise + " ajoutée." + (adapterEnsuite && c.offre.length < 80 ? " Collez le texte de l'annonce pour adapter votre CV." : "")); }, 150);
     };
     out.push(h("section", { class: "carte", "aria-labelledby": "of-h-ajout" }, [h("h2", { id: "of-h-ajout", tabindex: "-1", text: PARTAGE ? "Annonce reçue : vérifiez et ajoutez-la" : "Copier-coller l'annonce" }),
-      h("ol", { class: "etapes-ajout" }, [h("li", { text: "Sur le site, sélectionnez tout le texte de l'annonce, puis « Copier »." }), h("li", { text: "Revenez ici et touchez « Coller l'annonce »." }), h("li", { text: "Vérifiez l'entreprise et le poste, puis « Ajouter et adapter mon CV »." })]),
+      h("ol", { class: "etapes-ajout" }, [h("li", { text: "Sur le site, copiez le lien de l'annonce (ou partagez-la vers Ferval)." }), h("li", { text: "Revenez ici et touchez « Coller l'annonce » : Ferval lit l'annonce tout seul." }), h("li", { text: "Vérifiez l'entreprise et le poste, puis « Ajouter et analyser avec l'IA »." })]),
       h("button", { type: "button", class: "primary full", style: "margin:4px 0 12px", text: "Coller l'annonce", onclick: coller }),
       h("div", { class: "champs deux" }, [
         h("div", { class: "field" }, [h("label", { for: "of-ent", text: "Entreprise" }), fe]),
         h("div", { class: "field" }, [h("label", { for: "of-poste", text: "Intitulé du poste" }), fp]),
-        h("div", { class: "field" }, [h("label", { for: "of-lien", text: "Lien de l'annonce" }), fu]),
+        h("div", { class: "field full" }, [h("label", { for: "of-lien", text: "Lien de l'annonce" }), fu, bLire]),
         h("div", { class: "field" }, [h("label", { for: "of-type", text: "Catégorie" }), ftype]),
-        h("div", { class: "field full" }, [h("label", { for: "of-texte", text: "Texte de l'annonce" }), ft, h("p", { id: "of-texte-aide", class: "muted petit", style: "margin:4px 0 0", text: "Indispensable pour adapter votre CV : le lien seul ne suffit pas, l'application ne peut pas lire les pages des sites d'emploi." })])]),
+        h("div", { class: "field full" }, [h("label", { for: "of-texte", text: "Texte de l'annonce" }), ft, h("p", { id: "of-texte-aide", class: "muted petit", style: "margin:4px 0 0", text: "Rempli automatiquement depuis le lien. Avec LinkedIn et Indeed, copiez le texte de l'annonce et touchez « Coller l'annonce »." })])]),
       h("div", { class: "boutons", style: "margin-top:12px" }, [
-        h("button", { type: "button", class: "primary", text: "Ajouter et adapter mon CV", onclick: function () { ajouter(true); } }),
+        h("button", { type: "button", class: "primary", text: "Ajouter et analyser avec l'IA", onclick: function () {
+          if (ft.value.trim().length < 80 && !/^https?:\/\/\S+\.\S+/i.test(fu.value.trim())) { annoncer("Il manque l'annonce : collez son lien ou son texte."); fu.focus(); return; }
+          ajouter(false, true); } }),
+        h("button", { type: "button", text: "Ajouter et adapter mon CV", onclick: function () { ajouter(true); } }),
         h("button", { type: "button", text: "Ajouter seulement", onclick: function () { ajouter(false); } }),
         (BROUILLON.ent || BROUILLON.poste || BROUILLON.lien || BROUILLON.texte) ? h("button", { type: "button", text: "Tout effacer", onclick: function () { BROUILLON = { ent: "", poste: "", lien: "", texte: "" }; sauverBrouillon(); PARTAGE = null; rendre(); annoncer("Formulaire effacé."); } }) : null])]));
     if (PARTAGE) cvFocus = "of-h-ajout";
