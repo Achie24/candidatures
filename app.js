@@ -1183,12 +1183,13 @@
   var CLE_IA = "suivi-candidatures-valerie-ia";
   var IA_ACCORD = lireLS(CLE_IA) === "oui";
   var iaEnCours = false;
-  function iaDemander(tache, donnees) {
+  function iaDemander(tache, donnees) { return iaAppel(tache, donnees).then(function (j) { return j.texte; }); }
+  function iaAppel(tache, donnees) {
     if (!IA_URL) return Promise.reject(new Error("L'assistant IA n'est pas encore activé dans cette version de Ferval."));
     if (!navigator.onLine) return Promise.reject(new Error("Pas de connexion internet. L'assistant IA a besoin d'internet."));
     var ctrl = window.AbortController ? new AbortController() : null, minuteur = ctrl ? setTimeout(function () { ctrl.abort(); }, 90000) : null;
     return fetch(IA_URL, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ tache: tache, langue: LANGUE, donnees: donnees }), signal: ctrl ? ctrl.signal : undefined })
-      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok || !j.texte) throw new Error(j.erreur || "L'assistant IA est indisponible pour le moment."); return j.texte; }); },
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok || !j.texte) throw new Error(j.erreur || "L'assistant IA est indisponible pour le moment."); return j; }); },
         function (e) { throw new Error(e && e.name === "AbortError" ? "L'assistant IA met trop de temps à répondre. Réessayez." : "Impossible de joindre l'assistant IA. Vérifiez votre connexion."); })
       .then(function (t) { if (minuteur) clearTimeout(minuteur); return t; }, function (e) { if (minuteur) clearTimeout(minuteur); throw e; });
   }
@@ -1208,29 +1209,54 @@
     var out = [], titre = "Analyse IA : " + (c.entreprise || c.poste || "offre");
     var ta = h("textarea", { id: "ia-offre", rows: 8, "aria-describedby": "ia-offre-aide" }); ta.value = c.offre || "";
     ta.addEventListener("change", function () { c.offre = ta.value; enregistrer(); });
+    var lien = h("input", { type: "url", id: "ia-lien", inputmode: "url", autocomplete: "off", "aria-describedby": "ia-lien-aide", placeholder: "https://…" }); lien.value = c.url || "";
+    lien.addEventListener("change", function () { c.url = lien.value.trim(); enregistrer(); });
+    function recuperer() {
+      var u = lien.value.trim();
+      if (!/^https?:\/\/\S+\.\S+/i.test(u)) { annoncer("Collez d'abord le lien complet de l'annonce, qui commence par https://"); lien.focus(); return Promise.reject(null); }
+      c.url = u; enregistrer();
+      annoncer("Lecture de l'annonce sur le site. Patientez quelques secondes.");
+      return iaAppel("lire_annonce", { url: u }).then(function (j) {
+        c.offre = j.texte; ta.value = j.texte;
+        if (j.poste && !c.poste) c.poste = j.poste;
+        if (j.entreprise && !c.entreprise) c.entreprise = j.entreprise;
+        if (j.lieu && !c.lieu) c.lieu = j.lieu;
+        journal(c, "Texte de l'annonce récupéré depuis son lien"); enregistrer();
+        return j;
+      });
+    }
+    var boutonLien = h("button", { type: "button", class: "full", style: "margin-top:8px", text: "Récupérer l'annonce depuis le lien", onclick: function () {
+      if (iaEnCours) return;
+      if (ta.value.trim().length >= 80 && !window.confirm("Remplacer le texte de l'annonce déjà collé par celui du site ?")) return;
+      iaEnCours = true; boutonLien.textContent = "Lecture en cours…";
+      recuperer().then(function () { iaEnCours = false; boutonLien.textContent = "Récupérer l'annonce depuis le lien"; ta.focus(); annoncer("Annonce récupérée. Son texte est dans le champ « Texte de l'annonce ». Vous pouvez maintenant lancer l'analyse."); },
+        function (e) { iaEnCours = false; boutonLien.textContent = "Récupérer l'annonce depuis le lien"; if (e) annoncer(e.message); });
+    } });
     var avecCV = h("input", { type: "checkbox", id: "ia-cv" }); avecCV.checked = !cvVide(); avecCV.disabled = cvVide();
     var bouton = h("button", { type: "button", class: "primary full", style: "margin-top:12px", text: iaEnCours ? "Analyse en cours…" : c.analyseIA ? "Refaire l'analyse" : "Analyser l'offre", onclick: function () {
       if (iaEnCours) return;
       c.offre = ta.value.trim(); enregistrer();
-      if (c.offre.length < 80) { annoncer("Collez d'abord le texte complet de l'annonce."); ta.focus(); return; }
+      var parLien = c.offre.length < 80 && /^https?:\/\/\S+\.\S+/i.test(lien.value.trim());
+      if (c.offre.length < 80 && !parLien) { annoncer("Collez le lien de l'annonce, ou son texte complet."); lien.focus(); return; }
       if (!IA_ACCORD) {
         if (!window.confirm(avecCV.checked ? "Pour l'analyse, le texte de l'annonce et votre CV vitrine sont envoyés à l'assistant IA de Ferval, hébergé par Cloudflare. Ils ne sont pas conservés et ne servent pas à entraîner l'IA. Vos candidatures restent sur votre téléphone.\n\nAccepter ?" : "Pour l'analyse, le texte de l'annonce est envoyé à l'assistant IA de Ferval, hébergé par Cloudflare. Il n'est pas conservé et ne sert pas à entraîner l'IA. Vos candidatures restent sur votre téléphone.\n\nAccepter ?")) return;
         IA_ACCORD = true; ecrireLS(CLE_IA, "oui");
       }
       iaEnCours = true; bouton.textContent = "Analyse en cours…"; bouton.setAttribute("aria-disabled", "true");
-      annoncer("Analyse en cours. Cela peut prendre jusqu'à une minute.");
-      iaDemander("analyse_offre", { offre: c.offre, cv: avecCV.checked ? cvEnTexte() : "", poste: c.poste, entreprise: c.entreprise }).then(function (texte) {
+      var etape = parLien ? recuperer().then(function () { annoncer("Annonce récupérée. Analyse en cours."); }) : Promise.resolve(annoncer("Analyse en cours. Cela peut prendre jusqu'à une minute."));
+      etape.then(function () { return iaDemander("analyse_offre", { offre: c.offre, cv: avecCV.checked ? cvEnTexte() : "", poste: c.poste, entreprise: c.entreprise }); }).then(function (texte) {
         iaEnCours = false; c.analyseIA = { date: iso(aujourdHui()), texte: texte, avecCV: avecCV.checked };
         journal(c, "Offre analysée par l'IA"); enregistrer();
         if (routeCourante === "analyse-" + c.id) { cvFocus = "ia-h-resultat"; rendre(); }
         annoncer("Analyse terminée. Le résultat est affiché sous le bouton.");
       }, function (e) {
         iaEnCours = false; if (routeCourante === "analyse-" + c.id) rendre();
-        annoncer(e.message);
+        if (e) annoncer(e.message);
       });
     } });
     out.push(h("section", { class: "carte", "aria-labelledby": "ia-h-offre" }, [h("h2", { id: "ia-h-offre", text: "L'annonce" }),
-      h("div", { class: "field" }, [h("label", { for: "ia-offre", text: "Texte de l'annonce" }), ta, h("p", { id: "ia-offre-aide", class: "muted petit", style: "margin:4px 0 0", text: "Copiez tout le texte de l'annonce sur le site, puis collez-le ici." })]),
+      h("div", { class: "field" }, [h("label", { for: "ia-lien", text: "Lien de l'annonce" }), lien, h("p", { id: "ia-lien-aide", class: "muted petit", style: "margin:4px 0 0", text: "Collez le lien : Ferval va lire l'annonce sur le site. Avec LinkedIn et Indeed, collez plutôt le texte." }), boutonLien]),
+      h("div", { class: "field", style: "margin-top:12px" }, [h("label", { for: "ia-offre", text: "Texte de l'annonce" }), ta, h("p", { id: "ia-offre-aide", class: "muted petit", style: "margin:4px 0 0", text: "Rempli automatiquement depuis le lien, ou collez ici le texte de l'annonce." })]),
       h("label", { class: "check", for: "ia-cv", style: "margin-top:12px" }, [avecCV, h("span", { text: cvVide() ? "Comparer avec mon CV vitrine (créez d'abord votre CV vitrine)" : "Comparer avec mon CV vitrine" })]),
       bouton,
       h("p", { class: "muted petit", style: "margin:8px 0 0", text: "L'analyse est faite par une IA : elle peut se tromper. Vérifiez toujours les informations importantes sur l'annonce." })]));
@@ -1486,7 +1512,7 @@
     var p = function (t) { return h("p", { style: "margin:0 0 10px", text: t }); };
     return { titre: "Confidentialité", retour: true, onglet: "profil", contenu: [
       carte("Vos données restent chez vous", [p("Toutes vos informations (candidatures, CV, lettres, notes, simulations d'entretien) sont enregistrées uniquement sur votre appareil. Elles ne sont pas stockées sur un serveur de l'application : nous ne pouvons ni les lire, ni les vendre, ni les partager. Seule exception : l'assistant IA, décrit plus bas, et seulement quand vous l'utilisez."), p("L'application ne contient ni publicité, ni outil de mesure d'audience, ni traceur."), p("Si vous désinstallez l'application ou effacez les données du navigateur, vos informations sont supprimées. Pensez à faire des sauvegardes depuis les Réglages.")]),
-      carte("Services extérieurs", [p("Les boutons de recherche d'offres ouvrent des sites extérieurs (France Travail, Indeed, HelloWork, APEC, Welcome to the Jungle, LinkedIn, Google). Leur utilisation est soumise à leurs propres conditions et politiques de confidentialité."), p("Le bouton « Ouvrir Claude » ouvre le service d'Anthropic : seul le texte que vous choisissez d'y coller lui est transmis."), p("La connexion à Gmail est une option avancée, désactivée par défaut. Si vous l'activez, la lecture de vos e-mails se fait directement entre votre appareil et Google, en lecture seule."), p("Assistant IA (optionnel) : quand vous touchez un bouton de l'assistant IA (par exemple « Analyser l'offre »), seul le texte nécessaire (l'annonce et, si vous le choisissez, votre CV vitrine) est envoyé à l'assistant IA de Ferval, hébergé par Cloudflare, puis traité par un modèle d'IA. Ces textes servent uniquement à produire la réponse : ils ne sont pas conservés par Ferval et ne servent pas à entraîner l'IA. Vous donnez votre accord avant la première utilisation.")]),
+      carte("Services extérieurs", [p("Les boutons de recherche d'offres ouvrent des sites extérieurs (France Travail, Indeed, HelloWork, APEC, Welcome to the Jungle, LinkedIn, Google). Leur utilisation est soumise à leurs propres conditions et politiques de confidentialité."), p("Le bouton « Ouvrir Claude » ouvre le service d'Anthropic : seul le texte que vous choisissez d'y coller lui est transmis."), p("La connexion à Gmail est une option avancée, désactivée par défaut. Si vous l'activez, la lecture de vos e-mails se fait directement entre votre appareil et Google, en lecture seule."), p("Assistant IA (optionnel) : quand vous touchez un bouton de l'assistant IA (par exemple « Analyser l'offre »), seul le nécessaire (l'annonce ou son lien et, si vous le choisissez, votre CV vitrine) est envoyé à l'assistant IA de Ferval, hébergé par Cloudflare, puis traité par un modèle d'IA. Ces textes servent uniquement à produire la réponse : ils ne sont pas conservés par Ferval et ne servent pas à entraîner l'IA. Vous donnez votre accord avant la première utilisation.")]),
       carte("Vos droits", [p("Vous pouvez à tout moment exporter vos données (Réglages, Sauvegarder) ou les supprimer définitivement (Profil, Supprimer mon compte)."), h("p", { class: "editeur" }, [h("span", { text: "Éditeur : " + EDITEUR.nom }), h("br"), h("span", { class: "ligne-contact" }, ["Contact : ", h("a", { href: "mailto:" + EDITEUR.contact, text: EDITEUR.contact })])]), p("Vous pouvez aussi adresser une réclamation à la CNIL (cnil.fr).")])] };
   }
 
