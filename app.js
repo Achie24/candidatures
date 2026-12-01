@@ -2047,7 +2047,7 @@
       h("ul", { class: "menu carte", "aria-label": "Compte" }, [item("#profil-supprimer", "corbeille", "Supprimer mon compte", "Efface le compte et toutes les données")]),
       h("button", { type: "button", class: "full deconnexion", onclick: function () { VERR.connecte = false; verrSauver(); VERROUILLE = true; verrMode = "code"; location.hash = "#accueil"; rendre(true); annoncer("Vous êtes déconnectée."); } }, [ico("sortie"), h("span", { text: "Se déconnecter" })])] };
   }
-  var LIEN_APPLI = "https://achie24.github.io/candidatures/";
+  var LIEN_APPLI = "https://monferval.fr/";
   function ecranPartagerAppli() {
     var msgPartage = "Je te conseille " + APP_NOM + ", une appli gratuite pour organiser sa recherche d'emploi : offres, candidatures, CV adapté à chaque offre et entraînement aux entretiens. " + LIEN_APPLI;
     return { titre: "Partager " + APP_NOM, onglet: "profil", retour: true, focus: "qr-titre", contenu: [
@@ -2055,7 +2055,7 @@
         h("h2", { id: "qr-titre", tabindex: "-1", class: "qr-titre", text: "Faites découvrir " + APP_NOM }),
         h("p", { class: "muted", text: "Montrez ce QR code : la personne le scanne avec l'appareil photo de son téléphone, et Ferval s'ouvre." }),
         h("div", { class: "qr-cadre" }, [h("img", { src: "qr-ferval.svg", alt: "QR code qui ouvre " + LIEN_APPLI, width: "260", height: "260" }), h("img", { class: "qr-logo", src: "icon-192.png", alt: "", width: "56", height: "56" })]),
-        h("p", { class: "qr-lien", translate: "no", text: LIEN_APPLI.replace("https://", "") }),
+        h("p", { class: "qr-lien", translate: "no", text: LIEN_APPLI.replace("https://", "").replace(/\/$/, "") }),
         navigator.share ? h("button", { type: "button", class: "primary full", text: "Envoyer le lien (WhatsApp, SMS, e-mail…)", onclick: function () { navigator.share({ title: APP_NOM, text: msgPartage }).catch(function () {}); } }) : null,
         h("button", { type: "button", class: "full", text: "Copier le lien", onclick: function () { copierTexte(LIEN_APPLI, "Lien copié."); } }),
         h("a", { class: "bouton full", href: "qr-ferval.png", download: "QR-code-Ferval.png", text: "Télécharger le QR code (image)" })
@@ -2063,7 +2063,8 @@
       carte("Pour l'installer", [
         h("ol", { class: "sup-liste" }, [
           h("li", { text: "Sur Android : ouvrir le lien dans Chrome, puis « Installer l'application »." }),
-          h("li", { text: "Sur iPhone : ouvrir le lien dans Safari, toucher Partager, puis « Sur l'écran d'accueil »." })
+          h("li", { text: "Sur iPhone : ouvrir le lien dans Safari, toucher Partager, puis « Sur l'écran d'accueil »." }),
+          h("li", { text: "Sur ordinateur : ouvrir le lien dans Chrome ou Edge, puis cliquer sur l'icône d'installation à droite de la barre d'adresse." })
         ])
       ])] };
   }
